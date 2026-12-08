@@ -48,9 +48,9 @@
         disabled={isCreating || !supported}
         class="px-3 h-9 rounded-sm text-[13px] font-medium flex items-center justify-center gap-2 {!supported ? 'bg-[var(--bg-tertiary)] text-[var(--text-muted)] opacity-40 cursor-not-allowed' : isActive ? `${loader.bg} text-white cursor-pointer` : 'bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer'}"
       >
-        <div class="w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center {isActive ? 'border-white' : 'border-gray-500'}">
+        <div class="w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center">
           {#if isActive}
-            <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
+            <div class="w-1.5 h-1.5 rounded-full bg-current"></div>
           {/if}
         </div>
         <span>{loader.label}</span>
