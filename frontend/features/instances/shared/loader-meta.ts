@@ -1,9 +1,9 @@
 import type { Instance } from "../../../types"
 import { getMinecraftVersion } from "../../../lib/version"
 
-export type LoaderMeta = { label: string; accent: string; text: string }
+type LoaderMeta = { label: string; accent: string; text: string }
 
-export const VANILLA: LoaderMeta = { label: "Vanilla", accent: "bg-[#16a34a]", text: "text-[#16a34a]" }
+const VANILLA: LoaderMeta = { label: "Vanilla", accent: "bg-[#16a34a]", text: "text-[#16a34a]" }
 
 export const LOADERS: Record<string, LoaderMeta> = {
   fabric: { label: "Fabric", accent: "bg-[#3b82f6]", text: "text-[#3b82f6]" },

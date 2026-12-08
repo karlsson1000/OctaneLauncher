@@ -1,12 +1,12 @@
 import { storeGet, storeSet } from "../../../lib/store"
 import type { Cape } from "../../../types"
 
-export const SKIN_CACHE_KEY = "octane_skin_cache"
-export const CAPE_CACHE_KEY = "octane_cape_cache"
-export const CACHE_DURATION = 15 * 60 * 1000
+const SKIN_CACHE_KEY = "octane_skin_cache"
+const CAPE_CACHE_KEY = "octane_cape_cache"
+const CACHE_DURATION = 15 * 60 * 1000
 
-export type SkinCacheEntry = { url: string; variant: string; timestamp: number }
-export type CapeCacheEntry = { capes: Cape[]; activeCapeId: string | null; timestamp: number }
+type SkinCacheEntry = { url: string; variant: string; timestamp: number }
+type CapeCacheEntry = { capes: Cape[]; activeCapeId: string | null; timestamp: number }
 
 export const isFresh = (timestamp: number) => Date.now() - timestamp < CACHE_DURATION
 

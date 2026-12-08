@@ -48,7 +48,6 @@ export const store = $state({
   runningInstances: new Set<string>(),
   runningInstanceOwners: {} as Record<string, string>,
   showCreateModal: false,
-  versions: [] as string[],
   instances: [] as Instance[],
   selectedInstance: null as Instance | null,
   launcherDirectory: "",
@@ -152,15 +151,6 @@ async function handleInstallUpdate() {
     }
   } finally {
     store.isInstallingUpdate = false
-  }
-}
-
-async function loadVersions() {
-  try {
-    const versionList = await invoke<string[]>("get_minecraft_versions")
-    store.versions = versionList
-  } catch (error) {
-    console.error("Failed to load versions:", error)
   }
 }
 
@@ -512,7 +502,6 @@ let appliedDefaultTab = false
 async function loadAllInitialData() {
   try {
     await Promise.all([
-      loadVersions(),
       loadInstances(),
       loadLauncherDirectory(),
       loadSettings(),

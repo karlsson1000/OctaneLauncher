@@ -10,7 +10,7 @@ import type {
 import type { ContentSource } from "./adapters"
 import { sanitizeHtml } from "../../lib/sanitize"
 
-export interface ProjectDetailsPayload {
+interface ProjectDetailsPayload {
   modrinth: ModrinthProjectDetails | null
   curseforge: CurseforgeModDetail | null
   bodyHtml: string

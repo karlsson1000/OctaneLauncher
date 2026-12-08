@@ -1,4 +1,4 @@
-export const DEFAULT_PORT = 25565
+const DEFAULT_PORT = 25565
 export const ROW_HEIGHT = 100
 
 export const formatAddress = (address: string, port: number) =>

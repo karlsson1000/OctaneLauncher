@@ -18,8 +18,3 @@ export async function storeSet(key: string, value: unknown): Promise<void> {
   const s = await getStore()
   await s.set(key, value)
 }
-
-export async function storeRemove(key: string): Promise<void> {
-  const s = await getStore()
-  await s.delete(key)
-}
