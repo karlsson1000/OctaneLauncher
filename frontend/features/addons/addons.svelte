@@ -43,7 +43,7 @@
 <div class="relative flex flex-col h-full overflow-hidden">
   <div class="flex-shrink-0 px-8 pt-8 pb-4">
     <div class="max-w-7xl mx-auto">
-      <div class="flex gap-2 items-stretch">
+      <div class="flex gap-2 items-center">
         <SourceDropdown source={contentSource} onSelect={(s) => contentSource = s} />
         <div class="w-90 flex-shrink-0 flex">
           <AddonSearch

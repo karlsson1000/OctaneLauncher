@@ -22,7 +22,7 @@
   <button
     data-source-button
     onclick={() => isOpen = !isOpen}
-    class="w-10 h-10 flex items-center justify-center bg-[var(--bg-tertiary)] hover:bg-[var(--bg-hover)] rounded-md cursor-pointer"
+    class="w-9 h-9 flex items-center justify-center bg-[var(--bg-tertiary)] hover:bg-[var(--bg-hover)] rounded-md cursor-pointer"
   >
     <img
       src={source === "modrinth" ? "/integrations/modrinth.svg" : "/integrations/curseforge.svg"}

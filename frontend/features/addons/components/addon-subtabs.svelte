@@ -15,14 +15,14 @@
   ]
 </script>
 
-<div class="flex-1 min-w-0 flex items-center gap-0.5 p-1 rounded-md bg-[var(--bg-tertiary)]">
+<div class="flex-1 min-w-0 h-9 flex items-center gap-0.5 p-1 rounded-md bg-[var(--bg-tertiary)]">
   {#each tabs as tab (tab.id)}
     {@const Icon = tab.icon}
     {@const isActive = active === tab.id}
     <button
       onclick={() => onSelect(tab.id)}
       aria-pressed={isActive}
-      class="flex-1 h-8 px-2.5 rounded-sm text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap {isActive
+      class="flex-1 h-7 px-2.5 rounded-sm text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap {isActive
         ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] shadow-sm'
         : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
     >
