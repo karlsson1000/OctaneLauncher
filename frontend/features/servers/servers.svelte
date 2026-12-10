@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte"
-  import { Server, Plus, Search } from "lucide-svelte"
+  import { Plus, Search } from "lucide-svelte"
   import { invoke } from "@tauri-apps/api/core"
   import CreateServerModal from "./components/create-server-modal.svelte"
   import ServerRow from "./components/server-row.svelte"
@@ -165,16 +165,6 @@
   }
 </script>
 
-{#snippet addServerButton(extraClass: string)}
-  <button
-    onclick={() => showAddModal = true}
-    class="bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white font-medium flex items-center gap-2 cursor-pointer {extraClass}"
-  >
-    <Plus size={16} strokeWidth={2} />
-    Add Server
-  </button>
-{/snippet}
-
 <div class="p-8 space-y-4">
   <div class="max-w-7xl mx-auto">
     <div class="flex items-center justify-between mb-4">
@@ -191,15 +181,19 @@
           </div>
         {/if}
       </div>
-      {@render addServerButton("px-4 h-8 rounded-md text-sm")}
+      <button
+        onclick={() => showAddModal = true}
+        class="px-4 h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-md text-sm font-medium flex items-center gap-2 cursor-pointer shadow-[inset_0_-3px_0_rgba(0,0,0,0.25)] active:shadow-[inset_0_-1px_0_rgba(0,0,0,0.25)]"
+      >
+        <Plus size={16} strokeWidth={3} />
+        Add Server
+      </button>
     </div>
 
     {#if !hasServers}
       <div class="flex flex-col items-center justify-center py-14">
-        <Server size={48} class="text-[var(--text-muted)] mb-3" strokeWidth={1.5} />
         <h3 class="text-base font-semibold text-[var(--text-primary)] mb-1">No servers added</h3>
-        <p class="text-sm text-[var(--text-muted)] mb-4">Add your first server to get started</p>
-        {@render addServerButton("px-4 py-2 rounded text-sm")}
+        <p class="text-sm text-[var(--text-muted)]">Add your first server to get started</p>
       </div>
     {:else if filteredServers.length === 0}
       <div class="rounded-md p-8 flex flex-col items-center justify-center">

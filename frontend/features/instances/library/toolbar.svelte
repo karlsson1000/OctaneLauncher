@@ -125,9 +125,9 @@
       {/if}
       <button
         onclick={handleCreateNew}
-        class="px-4 h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-md text-sm font-medium flex items-center gap-2 cursor-pointer"
+        class="px-4 h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded-md text-sm font-medium flex items-center gap-2 cursor-pointer shadow-[inset_0_-3px_0_rgba(0,0,0,0.25)] active:shadow-[inset_0_-1px_0_rgba(0,0,0,0.25)]"
       >
-        <Plus size={16} />
+        <Plus size={16} strokeWidth={3} />
         New
       </button>
     {/if}

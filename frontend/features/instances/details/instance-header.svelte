@@ -69,7 +69,7 @@
             <button
               onclick={() => isRunning ? handleKillInstance(instance) : handleLaunch(instance)}
               disabled={playDisabled}
-              class="h-10 px-5 rounded-md flex items-center justify-center gap-2.5 text-lg cursor-pointer disabled:opacity-40 shrink-0 {isRunning || isLaunching ? 'bg-red-500/15 text-red-400 hover:bg-red-500/25 font-medium' : 'bg-[#16a34a] text-[#181a1f] hover:bg-[#15803d] font-semibold'}"
+              class="h-10 px-5 rounded-md flex items-center justify-center gap-2.5 text-lg cursor-pointer disabled:opacity-40 shrink-0 {isRunning || isLaunching ? 'bg-red-500/15 text-red-400 hover:bg-red-500/25 font-medium' : 'bg-[#16a34a] text-[#181a1f] shadow-[inset_0_-3px_0_rgba(0,0,0,0.25)] hover:bg-[#15963f] active:shadow-[inset_0_-1px_0_rgba(0,0,0,0.25)] font-semibold'}"
             >
               {#if isLaunching || isRunning}
                 <div class="w-4 h-4 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin"></div>
@@ -78,11 +78,11 @@
               {/if}
               <span>{isRunning ? "Stop" : isLaunching ? "Launching..." : "Play"}</span>
             </button>
-            <button onclick={onOpenFolder} class="px-4 py-2.5 bg-[var(--bg-tertiary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-md font-medium text-sm flex items-center gap-2 cursor-pointer">
+            <button onclick={onOpenFolder} class="h-10 px-4 bg-[var(--bg-tertiary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-md font-medium text-base flex items-center gap-2 cursor-pointer shadow-[inset_0_-3px_0_rgba(0,0,0,0.1)] active:shadow-[inset_0_-1px_0_rgba(0,0,0,0.25)]">
               <FolderOpen size={18} strokeWidth={2.5} /><span>Open Folder</span>
             </button>
-            <button onclick={onOpenSettings} class="px-4 py-2.5 bg-[var(--bg-tertiary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-md font-medium text-sm flex items-center gap-2 cursor-pointer" title="Instance Settings">
-              <Settings size={19} strokeWidth={2.5} />
+            <button onclick={onOpenSettings} class="px-4 py-2.5 bg-[var(--bg-tertiary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-md font-medium text-sm flex items-center gap-2 cursor-pointer shadow-[inset_0_-3px_0_rgba(0,0,0,0.1)] active:shadow-[inset_0_-1px_0_rgba(0,0,0,0.25)]" title="Instance Settings">
+              <Settings size={20} strokeWidth={2.5} />
             </button>
           </div>
         </div>

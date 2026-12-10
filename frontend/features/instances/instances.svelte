@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte"
-  import { Package, FolderOpen, Copy, FileArchive, FolderSymlink, FolderX, Trash2, Search, Plus, FolderPlus, Save, ClipboardCheck } from "lucide-svelte"
+  import { Package, FolderOpen, Copy, FileArchive, FolderSymlink, FolderX, Trash2, Search, FolderPlus, Save, ClipboardCheck } from "lucide-svelte"
   import { invoke } from "@tauri-apps/api/core"
   import type { Instance } from "../../types"
   import ContextMenu from "../../components/ui/context-menu.svelte"
@@ -12,7 +12,7 @@
   import { buildInstanceToGroup, withoutInstance, DEFAULT_GROUP, type Groups } from "./library/groups"
 
   import {
-    store, handleCreateNew,
+    store,
     handleOpenInstanceFolderByInstance,
     handleDuplicateInstance, handleDeleteInstance, handleDeleteInstances,
     setExportModal, setSelectedInstance, handleShowDetails,
@@ -282,16 +282,8 @@
 
     {#if store.instances.length === 0}
       <div class="flex flex-col items-center justify-center py-14">
-        <Package size={48} class="text-[var(--text-muted)] mb-3" strokeWidth={1.5} />
         <h3 class="text-base font-semibold text-[var(--text-primary)] mb-1">No instances yet</h3>
-        <p class="text-sm text-[var(--text-muted)] mb-4">Create your first instance to get started</p>
-        <button
-          onclick={handleCreateNew}
-          class="px-4 py-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white rounded font-medium text-sm flex items-center gap-2 cursor-pointer"
-        >
-          <Plus size={16} strokeWidth={2} />
-          <span>Create Instance</span>
-        </button>
+        <p class="text-sm text-[var(--text-muted)]">Create your first instance to get started</p>
       </div>
     {:else if filteredInstances.length === 0}
       <div class="rounded-md p-8 flex flex-col items-center justify-center">

@@ -45,7 +45,7 @@
   <button
     onclick={() => isRunning ? handleKillInstance(instance) : handleLaunch(instance)}
     disabled={disabled}
-    class="h-10 px-5 rounded-md flex items-center justify-center gap-2.5 text-lg cursor-pointer disabled:opacity-40 shrink-0 {isRunning || isLaunching ? 'bg-red-500/15 text-red-400 hover:bg-red-500/25 font-medium' : 'bg-[#16a34a] text-[#181a1f] hover:bg-[#15803d] font-semibold'}"
+    class="h-10 px-5 rounded-md flex items-center justify-center gap-2.5 text-lg cursor-pointer disabled:opacity-40 shrink-0 {isRunning || isLaunching ? 'bg-red-500/15 text-red-400 hover:bg-red-500/25 font-medium' : 'bg-[#16a34a] text-[#181a1f] shadow-[inset_0_-3px_0_rgba(0,0,0,0.25)] hover:bg-[#15963f] active:shadow-[inset_0_-1px_0_rgba(0,0,0,0.25)] font-semibold'}"
     title={isRunning ? "Stop" : `Play ${instance.name}`}
   >
     {#if isLaunching || isRunning}
