@@ -7,6 +7,7 @@
   import { InstancesPage as Instances, CreateInstanceModal, ExportModal } from "./features/instances"
   import ConfirmModal from "./components/ui/confirm-modal.svelte"
   import AlertModal from "./components/ui/alert-modal.svelte"
+  import OneYearModal from "./components/ui/one-year-modal.svelte"
   import OnboardingModal from "./features/onboarding/onboarding-modal.svelte"
   import GlobalSearch from "./components/ui/global-search.svelte"
   import Addons from "./features/addons/addons.svelte"
@@ -21,6 +22,7 @@
     setAlertModal, setupEventListeners, pushToHistory,
     handleStartCreating, handleCreationComplete,
     setExportModal, setShowSearchPalette, navigateBack, navigateForward,
+    dismissOneYearPopup,
   } from "./lib/launcherStore.svelte"
   import { bootLauncher } from "./lib/bootstrap"
   import { applyCustomTheme, clearCustomTheme } from "./lib/custom-theme"
@@ -169,6 +171,10 @@
 
   {#if store.showOnboarding}
     <OnboardingModal />
+  {/if}
+
+  {#if store.showOneYear && !store.showOnboarding}
+    <OneYearModal onClose={dismissOneYearPopup} />
   {/if}
 
   <GlobalSearch />

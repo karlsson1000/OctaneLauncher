@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Minus, Square, Copy, X, ChevronLeft, ChevronRight, PanelRight } from "lucide-svelte"
+  import { Minus, Square, Copy, X, ChevronLeft, ChevronRight, PanelRight, PartyPopper } from "lucide-svelte"
   import {
     store, navigateBack, navigateForward,
     appWindow,
@@ -83,6 +83,13 @@
 
   <div class="flex items-center gap-3 min-w-0" style={noDragRegion}>
     <Toaster />
+    <button
+      onclick={() => (store.showOneYear = true)}
+      class="h-7 w-7 flex items-center justify-center rounded cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+      title="One year of Octane"
+    >
+      <PartyPopper size={18} strokeWidth={2} />
+    </button>
     <button
       data-friends-toggle
       onclick={() => setShowFriendsPanel(!store.showFriendsPanel)}

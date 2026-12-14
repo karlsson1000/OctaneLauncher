@@ -70,6 +70,7 @@ export const store = $state({
   showFriendsPanel: true,
   addonsSubTab: "mods" as AddonsSubTab,
   showOnboarding: false,
+  showOneYear: false,
   exportModalInstance: null as Instance | null,
   showSearchPalette: false,
   pendingSettingsTab: null as "appearance" | "game" | "launcher" | "storage" | null,
@@ -457,6 +458,10 @@ function setShowOnboarding(v: boolean) {
   store.showOnboarding = v
   if (!v) storeSet("onboarding_complete", true)
 }
+function dismissOneYearPopup() {
+  store.showOneYear = false
+  storeSet("one_year_popup_seen", true)
+}
 function setExportModal(v: Instance | null) { store.exportModalInstance = v }
 function generateUniqueName(base: string): string {
   let candidate = base
@@ -509,6 +514,7 @@ async function loadAllInitialData() {
       loadBackground(),
       storeGet<boolean>("friends_panel_open").then(v => { store.showFriendsPanel = v ?? true }),
       storeGet<boolean>("onboarding_complete").then(v => { if (!v) store.showOnboarding = true }),
+      storeGet<boolean>("one_year_popup_seen").then(v => { if (!v) store.showOneYear = true }),
     ])
     if (!appliedDefaultTab && store.settings?.default_tab) {
       const defaultTab = store.settings.default_tab === "browse" ? "addons" : store.settings.default_tab
@@ -582,6 +588,7 @@ export {
   setAddonsSubTab,
   setShowSearchPalette,
   setShowOnboarding,
+  dismissOneYearPopup,
   setExportModal,
   generateUniqueName,
   navigateBack,
