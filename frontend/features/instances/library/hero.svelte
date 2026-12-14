@@ -45,11 +45,11 @@
   <button
     onclick={() => isRunning ? handleKillInstance(instance) : handleLaunch(instance)}
     disabled={disabled}
-    class="h-10 px-5 rounded-md flex items-center justify-center gap-2.5 text-lg cursor-pointer disabled:opacity-40 shrink-0 {isRunning || isLaunching ? 'bg-red-500/15 text-red-400 hover:bg-red-500/25 font-medium' : 'bg-[#16a34a] text-[#181a1f] shadow-[inset_0_-3px_0_rgba(0,0,0,0.25)] hover:bg-[#15963f] active:shadow-[inset_0_-1px_0_rgba(0,0,0,0.25)] font-semibold'}"
+    class="h-10 px-5 rounded-md flex items-center justify-center gap-2.5 text-lg cursor-pointer disabled:opacity-40 shrink-0 text-[#181a1f] font-semibold shadow-[inset_0_-3px_0_rgba(0,0,0,0.25)] active:shadow-[inset_0_-1px_0_rgba(0,0,0,0.25)] {isRunning || isLaunching ? 'bg-[#e14747] hover:bg-[#d53939]' : 'bg-[#16a34a] hover:bg-[#15963f]'}"
     title={isRunning ? "Stop" : `Play ${instance.name}`}
   >
     {#if isLaunching || isRunning}
-      <div class="w-4 h-4 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin"></div>
+      <div class="w-4 h-4 border-2 border-[#181a1f]/30 border-t-[#181a1f] rounded-full animate-spin"></div>
     {:else}
       <Play size={20} fill="currentColor" strokeWidth={0} />
     {/if}
