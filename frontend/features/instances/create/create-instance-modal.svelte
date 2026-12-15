@@ -103,7 +103,9 @@
   }
 
   let filteredVersions = $derived(
-    allVersions.filter((v: MinecraftVersion) => v.type === versionFilter)
+    versionFilter === "release"
+      ? allVersions.filter((v: MinecraftVersion) => v.type === "release" || v.type === "old_beta")
+      : allVersions.filter((v: MinecraftVersion) => v.type === versionFilter)
   )
 
   function isLoaderSupported(loader: LoaderType, version: string): boolean {
@@ -366,7 +368,7 @@
   >
     <div
       role="presentation"
-      class="w-full max-w-lg h-[380px] flex flex-col overflow-x-clip bg-[var(--content-bg)] rounded-md border border-[var(--border-subtle)] shadow-md modal-content"
+      class="w-full max-w-lg h-[380px] flex flex-col overflow-x-clip [&:has([role=menu])]:overflow-visible bg-[var(--content-bg)] rounded-md border border-[var(--border-subtle)] shadow-md modal-content"
       class:closing={isClosing}
       onclick={(e) => e.stopPropagation()}
       style="pointer-events: auto"
