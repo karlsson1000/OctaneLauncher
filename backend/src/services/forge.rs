@@ -133,9 +133,7 @@ impl ForgeInstaller {
 
         let meta_dir = self.meta_dir.clone();
         let install_result =
-            loader_common::run_installer_jvm(installer_path.clone(), meta_dir).await;
-
-        let _ = std::fs::remove_file(&installer_path);
+            loader_common::run_installer_jvm(installer_path, meta_dir).await;
 
         let (success, stdout, stderr) = match install_result {
             Ok(output) => output,
@@ -167,7 +165,6 @@ impl ForgeInstaller {
         }
 
         loader_common::mark_version_install_complete(&version_dir)?;
-        loader_common::cleanup_install_logs(&self.meta_dir, "forge", &full_version);
 
         Ok(version_id)
     }

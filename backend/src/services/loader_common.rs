@@ -80,22 +80,6 @@ pub fn ensure_launcher_profile(meta_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn cleanup_install_logs(meta_dir: &Path, keyword: &str, full_version: &str) {
-    let exact_names = [
-        "installer.log".to_string(),
-        "install.log".to_string(),
-        format!("{keyword}_installer.log"),
-        format!("{keyword}-{full_version}-installer.jar.log"),
-    ];
-
-    for name in &exact_names {
-        let log_path = meta_dir.join(name);
-        if log_path.exists() {
-            let _ = std::fs::remove_file(&log_path);
-        }
-    }
-}
-
 pub fn unique_installer_jar(keyword: &str, full_version: &str) -> PathBuf {
     let unique = uuid::Uuid::new_v4().simple();
     std::env::temp_dir().join(format!(
@@ -134,7 +118,7 @@ fn run_installer_blocking(java: &str, jar: &Path, meta_dir: &Path) -> Result<Ins
         .arg(jar)
         .arg("--installClient")
         .arg(meta_dir)
-        .current_dir(meta_dir)
+        .current_dir(jar.parent().unwrap_or(meta_dir))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -204,12 +188,19 @@ pub async fn run_installer_jvm(
     jar: PathBuf,
     meta_dir: PathBuf,
 ) -> Result<(bool, String, String), String> {
-    let java =
-        crate::utils::find_java().ok_or_else(|| "No Java installation found".to_string())?;
+    let jar_path = jar.clone();
+    let log_path = jar.with_extension("jar.log");
 
-    tauri::async_runtime::spawn_blocking(move || {
-        run_installer_blocking(&java, &jar, &meta_dir).map(|out| (out.success, out.stdout, out.stderr))
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let java = crate::utils::find_java()
+            .ok_or_else(|| "No Java installation found".to_string())?;
+        run_installer_blocking(&java, &jar, &meta_dir)
+            .map(|out| (out.success, out.stdout, out.stderr))
     })
-    .await
-    .map_err(|e| format!("Installer task failed: {}", e))?
+    .await;
+
+    let _ = std::fs::remove_file(&jar_path);
+    let _ = std::fs::remove_file(&log_path);
+
+    result.map_err(|e| format!("Installer task failed: {}", e))?
 }
