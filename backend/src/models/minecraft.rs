@@ -117,6 +117,10 @@ pub struct Arguments {
 #[derive(Debug, Deserialize)]
 pub struct AssetIndexData {
     pub objects: HashMap<String, AssetObject>,
+    #[serde(default, rename = "map_to_resources")]
+    pub map_to_resources: bool,
+    #[serde(default, rename = "virtual")]
+    pub is_virtual: bool,
 }
 
 #[derive(Debug, Deserialize)]

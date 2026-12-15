@@ -10,7 +10,7 @@ pub async fn create_instance(
 ) -> Result<String, String> {
     let safe_name = sanitize_instance_name(&instance_name)?;
     
-    if !version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-') {
+    if !version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-' || c == '_') {
         return Err("Invalid version format".to_string());
     }
     

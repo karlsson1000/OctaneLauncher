@@ -166,7 +166,7 @@ pub async fn update_instance_minecraft_version(
 ) -> Result<(), String> {
     let safe_name = sanitize_instance_name(&instance_name)?;
     
-    if !new_minecraft_version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-') {
+    if !new_minecraft_version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-' || c == '_') {
         return Err("Invalid Minecraft version format".to_string());
     }
     

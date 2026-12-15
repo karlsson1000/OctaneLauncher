@@ -1,4 +1,7 @@
-use crate::models::{FabricProfileJson, ForgeProfileJson, Instance, LauncherSettings, NeoForgeProfileJson, Rule, VersionDetails};
+use crate::models::{
+    AssetIndexData, FabricProfileJson, ForgeProfileJson, Instance, LauncherSettings,
+    NeoForgeProfileJson, Rule, VersionDetails,
+};
 use crate::services::installer::should_include_library;
 use crate::utils::*;
 use chrono::Utc;

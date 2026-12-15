@@ -131,7 +131,11 @@ impl MinecraftInstaller {
                             .with_sha1(&artifact.sha1)
                             .with_size(artifact.size),
                     );
-                } else {
+                } else if downloads
+                    .classifiers
+                    .as_ref()
+                    .map_or(true, |classifiers| classifiers.is_empty())
+                {
                     let path = library_maven_path(&libraries_dir, &library.name);
                     if !is_file_valid(&path, None, None) {
                         let url = library_maven_url(&library.name);

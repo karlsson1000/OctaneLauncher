@@ -352,6 +352,49 @@ impl InstanceManager {
         Ok(classpath)
     }
 
+    fn prepare_legacy_assets(
+        instance_dir: &PathBuf,
+        meta_dir: &PathBuf,
+        assets_id: &str,
+    ) -> Result<PathBuf, Box<dyn std::error::Error>> {
+        let assets_dir = meta_dir.join("assets");
+        let index_path = assets_dir
+            .join("indexes")
+            .join(format!("{}.json", assets_id));
+        let content = fs::read_to_string(&index_path)
+            .map_err(|e| format!("Failed to read asset index {}: {}", index_path.display(), e))?;
+        let index: AssetIndexData = serde_json::from_str(&content)
+            .map_err(|e| format!("Failed to parse asset index {}: {}", index_path.display(), e))?;
+
+        let target_dir = if index.map_to_resources {
+            instance_dir.join("resources")
+        } else if index.is_virtual {
+            assets_dir.join("virtual").join(assets_id)
+        } else {
+            return Ok(assets_dir);
+        };
+
+        let objects_dir = assets_dir.join("objects");
+        for (name, asset) in &index.objects {
+            let destination = target_dir.join(name);
+            if destination.exists() {
+                continue;
+            }
+
+            let Some(hash_prefix) = asset.hash.get(0..2) else {
+                continue;
+            };
+            let source = objects_dir.join(hash_prefix).join(&asset.hash);
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::copy(&source, &destination)
+                .map_err(|e| format!("Failed to copy legacy asset {}: {}", name, e))?;
+        }
+
+        Ok(target_dir)
+    }
+
     pub(super) fn step_launch(
         instance_name: &str,
         username: &str,
@@ -395,6 +438,18 @@ impl InstanceManager {
         let instance_dir_str = instance_dir.to_string_lossy().into_owned();
         let assets_root = meta_dir.join("assets");
         let assets_root_str = assets_root.to_string_lossy().into_owned();
+        let legacy_args = if resolved.is_forge || resolved.is_neoforge {
+            None
+        } else {
+            resolved.base_version.minecraft_arguments.as_deref()
+        };
+        let game_assets_dir = if legacy_args.is_some() {
+            Self::prepare_legacy_assets(instance_dir, meta_dir, &resolved.assets_id)?
+        } else {
+            assets_root.clone()
+        };
+        let game_assets_str = game_assets_dir.to_string_lossy().into_owned();
+        let auth_session = format!("token:{}:{}", access_token, uuid);
         let subs: &[(&str, &str)] = &[
             ("${natives_directory}", &natives_dir_str),
             ("${library_directory}", &libraries_dir_str),
@@ -404,16 +459,27 @@ impl InstanceManager {
             ("${version_name}", &resolved.base_version_id),
             ("${game_directory}", &instance_dir_str),
             ("${assets_root}", &assets_root_str),
+            ("${game_assets}", &game_assets_str),
             ("${assets_index_name}", &resolved.assets_id),
             ("${auth_player_name}", username),
             ("${auth_uuid}", uuid),
             ("${auth_access_token}", access_token),
+            ("${auth_session}", &auth_session),
             ("${user_properties}", "{}"),
             ("${user_type}", "msa"),
             ("${version_type}", "release"),
         ];
 
         let mut full_classpath = classpath.to_vec();
+        if legacy_args.is_some() {
+            full_classpath.push(
+                instance_dir
+                    .join("mods")
+                    .join("*")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
         if !(resolved.is_neoforge || resolved.is_forge) {
             full_classpath.push(client_jar.to_string_lossy().to_string());
         }
@@ -557,15 +623,21 @@ impl InstanceManager {
             cmd.arg(arg);
         }
 
-        cmd.arg("-cp").arg(&classpath_str)
-            .arg(&resolved.main_class)
-            .arg("--username").arg(username)
-            .arg("--uuid").arg(uuid)
-            .arg("--accessToken").arg(access_token)
-            .arg("--version").arg(version)
-            .arg("--gameDir").arg(instance_dir)
-            .arg("--assetsDir").arg(meta_dir.join("assets"))
-            .arg("--assetIndex").arg(&resolved.assets_id);
+        cmd.arg("-cp").arg(&classpath_str).arg(&resolved.main_class);
+
+        if let Some(arguments) = legacy_args {
+            for arg in split_java_args(arguments) {
+                cmd.arg(substitute_arg(&arg, subs));
+            }
+        } else {
+            cmd.arg("--username").arg(username)
+                .arg("--uuid").arg(uuid)
+                .arg("--accessToken").arg(access_token)
+                .arg("--version").arg(version)
+                .arg("--gameDir").arg(instance_dir)
+                .arg("--assetsDir").arg(meta_dir.join("assets"))
+                .arg("--assetIndex").arg(&resolved.assets_id);
+        }
 
         if resolved.is_neoforge || resolved.is_forge {
             for arg in &resolved.game_arguments {

@@ -112,7 +112,7 @@ pub async fn install_modpack_from_file(
     }
 
     if let Some(ref version) = preferred_game_version {
-        if !version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-') {
+        if !version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-' || c == '_') {
             return Err("Invalid preferred game version format".to_string());
         }
     }

@@ -68,7 +68,7 @@ pub async fn get_mod_versions(
     
     if let Some(ref version_list) = game_versions {
         for version in version_list {
-            if !version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-') {
+            if !version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-' || c == '_') {
                 return Err("Invalid game version".to_string());
             }
         }
@@ -111,7 +111,7 @@ pub async fn check_mod_updates(
     if !loader.chars().all(|c| c.is_alphanumeric() || c == '-') {
         return Err("Invalid loader name".to_string());
     }
-    if !game_version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-') {
+    if !game_version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-' || c == '_') {
         return Err("Invalid game version".to_string());
     }
 

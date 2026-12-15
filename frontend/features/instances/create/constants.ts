@@ -1,6 +1,6 @@
 export interface MinecraftVersion {
   id: string
-  type: "release" | "snapshot"
+  type: "release" | "snapshot" | "old_beta"
 }
 
 export type LoaderType = "vanilla" | "fabric" | "neoforge" | "forge"
