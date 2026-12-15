@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core"
   import type { Instance } from "../../../../types"
+  import { getMinecraftVersion } from "../../../../lib/version"
   import VersionDropdown from "./version-dropdown.svelte"
 
   let { instance, onInstanceUpdated, onAlert, onConfirm }: {
@@ -15,33 +16,6 @@
   let isLoadingVersions = $state(false)
   let isUpdatingVersion = $state(false)
 
-  function getMinecraftVersion(versionString: string): string {
-    if (instance.loader === "fabric") {
-      const parts = versionString.split("-")
-      return parts[parts.length - 1]
-    }
-    if (instance.loader === "neoforge") {
-      const versionPart = versionString.replace("neoforge-", "")
-      const parts = versionPart.split("-")
-      if (parts[0].startsWith("1.")) return parts[0]
-      const versionNumbers = parts[0].split(".")
-      if (versionNumbers.length >= 2) {
-        const major = parseInt(versionNumbers[0])
-        const minor = versionNumbers[1]
-        const patch = versionNumbers[2]
-        if (major >= 22) {
-          if (patch && parseInt(patch) !== 0) return `${major}.${minor}.${patch}`
-          return minor === "0" ? `${major}` : `${major}.${minor}`
-        }
-        if (major >= 20) return minor === "0" ? `1.${major}` : `1.${major}.${minor}`
-      }
-    }
-    if (instance.loader === "forge") {
-      return versionString.split("-forge-")[0] || versionString
-    }
-    return versionString
-  }
-
   async function loadMinecraftVersions() {
     isLoadingVersions = true
     try {
@@ -55,7 +29,7 @@
   }
 
   function handleVersionSelect(newVersion: string) {
-    if (!newVersion || newVersion === getMinecraftVersion(instance.version)) {
+    if (!newVersion || newVersion === getMinecraftVersion(instance)) {
       return
     }
 
@@ -72,7 +46,7 @@
           onInstanceUpdated()
         } catch (error) {
           onAlert({ isOpen: true, title: "An error occurred", message: `Failed to update Minecraft version: ${String(error)}`, type: "danger" })
-          selectedMinecraftVersion = getMinecraftVersion(instance.version)
+          selectedMinecraftVersion = getMinecraftVersion(instance)
         } finally {
           isUpdatingVersion = false
         }
@@ -81,7 +55,7 @@
   }
 
   $effect(() => {
-    selectedMinecraftVersion = getMinecraftVersion(instance.version)
+    selectedMinecraftVersion = getMinecraftVersion(instance)
     loadMinecraftVersions()
   })
 </script>
