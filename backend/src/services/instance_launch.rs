@@ -1,6 +1,6 @@
 use crate::models::{
-    AssetIndexData, FabricProfileJson, ForgeProfileJson, Instance, LauncherSettings,
-    NeoForgeProfileJson, Rule, VersionDetails,
+    AssetIndexData, FabricProfileJson, ForgeProfileJson, Instance, LauncherSettings, Rule,
+    VersionDetails,
 };
 use crate::services::installer::should_include_library;
 use crate::utils::*;
