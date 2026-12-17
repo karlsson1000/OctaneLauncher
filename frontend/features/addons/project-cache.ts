@@ -9,6 +9,7 @@ import type {
 } from "../../types"
 import type { ContentSource } from "./adapters"
 import { sanitizeHtml } from "../../lib/sanitize"
+import { createAsyncCache } from "../../lib/async-cache"
 
 interface ProjectDetailsPayload {
   modrinth: ModrinthProjectDetails | null
@@ -20,41 +21,6 @@ const DETAILS_TTL = 5 * 60 * 1000
 const VERSIONS_TTL = 2 * 60 * 1000
 
 const marked = new Marked({ gfm: true })
-
-function createAsyncCache<T>(ttl: number) {
-  const values = new Map<string, { value: T; ts: number }>()
-  const inflight = new Map<string, Promise<T>>()
-
-  function peek(key: string): T | undefined {
-    const entry = values.get(key)
-    if (!entry) return undefined
-    if (Date.now() - entry.ts > ttl) {
-      values.delete(key)
-      return undefined
-    }
-    return entry.value
-  }
-
-  function load(key: string, fetcher: () => Promise<T>): Promise<T> {
-    const cached = peek(key)
-    if (cached !== undefined) return Promise.resolve(cached)
-
-    const pending = inflight.get(key)
-    if (pending) return pending
-
-    const request = fetcher()
-      .then((value) => {
-        values.set(key, { value, ts: Date.now() })
-        return value
-      })
-      .finally(() => inflight.delete(key))
-
-    inflight.set(key, request)
-    return request
-  }
-
-  return { peek, load }
-}
 
 const detailsCache = createAsyncCache<ProjectDetailsPayload>(DETAILS_TTL)
 const versionsCache = createAsyncCache<ModrinthVersion[]>(VERSIONS_TTL)
@@ -76,8 +42,13 @@ async function fetchProjectDetails(
     return { modrinth: result, curseforge: null, bodyHtml }
   }
 
+  const modId = Number(projectId)
+  if (!Number.isInteger(modId) || modId <= 0) {
+    throw new Error(`Invalid CurseForge project ID: ${projectId}`)
+  }
+
   const result = await invoke<CurseforgeModDetail>("get_curseforge_mod_details", {
-    modId: parseInt(projectId),
+    modId,
   })
   return {
     modrinth: null,

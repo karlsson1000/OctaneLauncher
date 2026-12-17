@@ -96,29 +96,34 @@ function pushToHistory() {
   store.historyIndex = store.navigationHistory.length - 1
 }
 
-function navigateBack() {
-  if (store.historyIndex > 0) {
-    store.isNavigating = true
-    const newIndex = store.historyIndex - 1
-    const state = store.navigationHistory[newIndex]
-    store.activeTab = state.tab
-    store.showInstanceDetails = state.showDetails
-    if (state.instance) store.selectedInstance = state.instance
-    store.historyIndex = newIndex
-    setTimeout(() => store.isNavigating = false, 0)
+function navigateHistory(delta: number) {
+  const newIndex = store.historyIndex + delta
+  if (newIndex < 0 || newIndex >= store.navigationHistory.length) return
+  store.isNavigating = true
+  const state = store.navigationHistory[newIndex]
+  store.activeTab = state.tab
+  store.showInstanceDetails = state.showDetails
+  if (state.instance) store.selectedInstance = state.instance
+  store.historyIndex = newIndex
+  setTimeout(() => store.isNavigating = false, 0)
+}
+
+function navigateBack() { navigateHistory(-1) }
+function navigateForward() { navigateHistory(1) }
+
+function beginLaunch(instanceName: string, initialLog?: string) {
+  store.launchingInstanceName = instanceName
+  store.consoleLogs = initialLog ? [{ instance: instanceName, message: initialLog, type: "stdout" }] : []
+  if (store.settings?.auto_navigate_to_console !== false) {
+    store.activeTab = "console"
+    store.showInstanceDetails = false
   }
 }
 
-function navigateForward() {
-  if (store.historyIndex < store.navigationHistory.length - 1) {
-    store.isNavigating = true
-    const newIndex = store.historyIndex + 1
-    const state = store.navigationHistory[newIndex]
-    store.activeTab = state.tab
-    store.showInstanceDetails = state.showDetails
-    if (state.instance) store.selectedInstance = state.instance
-    store.historyIndex = newIndex
-    setTimeout(() => store.isNavigating = false, 0)
+function markInstanceRunning(instanceName: string) {
+  store.runningInstances = new Set(store.runningInstances).add(instanceName)
+  if (store.activeAccount) {
+    store.runningInstanceOwners = { ...store.runningInstanceOwners, [instanceName]: store.activeAccount.uuid }
   }
 }
 
@@ -226,21 +231,14 @@ async function loadAccounts() {
 
 async function handleLaunch(instance: Instance) {
   if (!store.activeAccount) return
-  store.launchingInstanceName = instance.name
-  store.consoleLogs = []
-  store.consoleLogs = [{ instance: instance.name, message: `Launching ${instance.name}...`, type: "stdout" }]
-  if (store.settings?.auto_navigate_to_console !== false) {
-    store.activeTab = "console"
-    store.showInstanceDetails = false
-  }
+  beginLaunch(instance.name, `Launching ${instance.name}...`)
   try {
     await invoke<string>("launch_instance_with_active_account", {
       instanceName: instance.name,
     })
     store.consoleLogs = [...store.consoleLogs, { instance: instance.name, message: "Minecraft started", type: "stdout" }]
     await loadInstances()
-    store.runningInstances = new Set(store.runningInstances).add(instance.name)
-    if (store.activeAccount) store.runningInstanceOwners = { ...store.runningInstanceOwners, [instance.name]: store.activeAccount.uuid }
+    markInstanceRunning(instance.name)
     store.launchingInstanceName = null
   } catch (error) {
     console.error("Launch error:", error)
@@ -411,18 +409,13 @@ function handleClearConsole(instanceName: string) {
 }
 
 async function handleWorldLaunch(worldName: string) {
-  if (!store.selectedInstance || !store.activeAccount) return
-  store.launchingInstanceName = store.selectedInstance.name
-  store.consoleLogs = []
-  if (store.settings?.auto_navigate_to_console !== false) {
-    store.activeTab = "console"
-    store.showInstanceDetails = false
-  }
+  const instance = store.selectedInstance
+  if (!instance || !store.activeAccount) return
+  beginLaunch(instance.name)
   try {
-    await invoke("launch_world", { instanceName: store.selectedInstance.name, worldName })
+    await invoke("launch_world", { instanceName: instance.name, worldName })
     await loadInstances()
-    store.runningInstances = new Set(store.runningInstances).add(store.selectedInstance.name)
-    if (store.activeAccount) store.runningInstanceOwners = { ...store.runningInstanceOwners, [store.selectedInstance.name]: store.activeAccount.uuid }
+    markInstanceRunning(instance.name)
     store.launchingInstanceName = null
   } catch (error) {
     console.error("World launch error:", error)
@@ -561,12 +554,19 @@ function setupEventListeners() {
       if (store.activeAccount) store.runningInstanceOwners = { ...store.runningInstanceOwners, [event.payload.instance]: store.activeAccount.uuid }
     }),
   ]).then(fns => {
+    if (!active) {
+      fns.forEach(fn => fn())
+      return
+    }
     unlistenFns.push(...fns)
+  }).catch((error) => {
+    console.error("Failed to register event listeners:", error)
   })
 
   return () => {
     active = false
     unlistenFns.forEach(fn => fn())
+    unlistenFns.length = 0
   }
 }
 

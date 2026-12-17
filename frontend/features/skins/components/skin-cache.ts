@@ -1,4 +1,5 @@
 import { storeGet, storeSet } from "../../../lib/store"
+import { isFreshWithin } from "../../../lib/async-cache"
 import type { Cape } from "../../../types"
 
 const SKIN_CACHE_KEY = "octane_skin_cache"
@@ -8,7 +9,7 @@ const CACHE_DURATION = 15 * 60 * 1000
 type SkinCacheEntry = { url: string; variant: string; timestamp: number }
 type CapeCacheEntry = { capes: Cape[]; activeCapeId: string | null; timestamp: number }
 
-export const isFresh = (timestamp: number) => Date.now() - timestamp < CACHE_DURATION
+export const isFresh = (timestamp: number) => isFreshWithin(timestamp, CACHE_DURATION)
 
 async function readEntries<T>(key: string): Promise<Record<string, T>> {
   const value = await storeGet<unknown>(key)
