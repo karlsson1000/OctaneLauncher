@@ -1,49 +1,50 @@
 use super::*;
 
-#[tauri::command]
-pub async fn get_installed_mods(instance_name: String) -> Result<Vec<ModFile>, String> {
-    let safe_name = sanitize_instance_name(&instance_name)?;
-    
-    let instance_dir = get_instance_dir(&safe_name);
-    let mods_dir = instance_dir.join("mods");
-    
-    if !mods_dir.exists() {
+/// List files in an instance content folder matching any of the allowed extensions.
+pub fn list_content_files(
+    instance_name: &str,
+    folder: &str,
+    allowed_extensions: &[&str],
+) -> Result<Vec<(String, u64)>, String> {
+    let safe_name = sanitize_instance_name(instance_name)?;
+    let content_dir = get_instance_dir(&safe_name).join(folder);
+
+    if !content_dir.exists() {
         return Ok(Vec::new());
     }
-    
-    let mut mods = Vec::new();
-    
-    match std::fs::read_dir(&mods_dir) {
-        Ok(entries) => {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                
-                if !path.starts_with(&mods_dir) {
-                    continue;
-                }
-                
-                if path.is_file() {
-                    if let Some(filename) = path.file_name().and_then(|n| n.to_str()) {
-                        if filename.ends_with(".jar") || filename.ends_with(".jar.disabled") {
-                            if let Ok(metadata) = std::fs::metadata(&path) {
-                                mods.push(ModFile {
-                                    filename: filename.to_string(),
-                                    size: metadata.len(),
-                                });
-                            }
-                        }
-                    }
-                }
-            }
+
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(&content_dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+    {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
         }
-        Err(e) => {
-            return Err(e.to_string());
+        let Some(filename) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if !allowed_extensions.iter().any(|ext| filename.ends_with(ext)) {
+            continue;
         }
+        let Ok(metadata) = std::fs::metadata(&path) else {
+            continue;
+        };
+        files.push((filename.to_string(), metadata.len()));
     }
-    
-    mods.sort_by_cached_key(|m| m.filename.to_lowercase());
-    
-    Ok(mods)
+
+    files.sort_by_cached_key(|(name, _)| name.to_lowercase());
+    Ok(files)
+}
+
+#[tauri::command]
+pub async fn get_installed_mods(instance_name: String) -> Result<Vec<ModFile>, String> {
+    let files = list_content_files(&instance_name, "mods", &[".jar", ".jar.disabled"])?;
+    Ok(files
+        .into_iter()
+        .map(|(filename, size)| ModFile { filename, size })
+        .collect())
 }
 
 #[tauri::command]

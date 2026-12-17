@@ -6,21 +6,6 @@ use crate::services::settings::SettingsManager;
 use crate::utils::{dir_size, dir_size_skipping, get_instance_dir};
 use std::path::PathBuf;
 
-fn detect_path(base: &str, exe_name: &str) -> Option<String> {
-    let path = PathBuf::from(base).join("bin").join(exe_name);
-    if path.exists() {
-        path.to_str().map(|s| s.to_string())
-    } else {
-        None
-    }
-}
-
-fn try_add(java_paths: &mut Vec<String>, path: &str) {
-    if !java_paths.contains(&path.to_string()) {
-        java_paths.push(path.to_string());
-    }
-}
-
 fn cache_jres(jres: &[DetectedJava]) {
     let cache_path = crate::utils::get_launcher_dir().join("java_cache.json");
     if let Ok(json) = serde_json::to_string_pretty(jres) {
@@ -108,77 +93,7 @@ pub async fn save_instance_settings(
 
 #[tauri::command]
 pub async fn detect_java_installations() -> Result<Vec<String>, String> {
-    let mut java_paths: Vec<String> = Vec::new();
-
-    let java_bin = if cfg!(windows) { "javaw.exe" } else { "java" };
-
-    #[cfg(target_os = "windows")]
-    {
-        for home in crate::utils::find_java_homes_from_registry() {
-            if let Some(p) = detect_path(&home, java_bin) {
-                try_add(&mut java_paths, &p);
-            }
-        }
-
-        let common_paths = vec![
-            "C:\\Program Files\\Java",
-            "C:\\Program Files (x86)\\Java",
-            "C:\\Program Files\\Eclipse Adoptium",
-            "C:\\Program Files (x86)\\Eclipse Adoptium",
-            "C:\\Program Files\\Microsoft",
-            "C:\\Program Files\\Zulu",
-            "C:\\Program Files\\GraalVM",
-            "C:\\Program Files\\BellSoft",
-            "C:\\Program Files\\Amazon Corretto",
-        ];
-        for base_path in common_paths {
-            if let Ok(entries) = std::fs::read_dir(base_path) {
-                for entry in entries.flatten() {
-                    if entry.path().is_dir() {
-                        if let Some(p) = detect_path(&entry.path().to_string_lossy(), java_bin) {
-                            try_add(&mut java_paths, &p);
-                        }
-                    }
-                }
-            }
-        }
-
-        if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-            let local_programs = PathBuf::from(local_app_data).join("Programs");
-            if local_programs.exists() {
-                if let Ok(entries) = std::fs::read_dir(&local_programs) {
-                    for entry in entries.flatten() {
-                        if entry.path().is_dir() {
-                            if let Some(p) = detect_path(&entry.path().to_string_lossy(), java_bin) {
-                                try_add(&mut java_paths, &p);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if let Ok(path_var) = std::env::var("PATH") {
-        let separator = if cfg!(windows) { ";" } else { ":" };
-        for path in path_var.split(separator) {
-            let exe_path = PathBuf::from(path).join(java_bin);
-            if exe_path.exists() {
-                if let Some(s) = exe_path.to_str() {
-                    try_add(&mut java_paths, s);
-                }
-            }
-        }
-    }
-
-    if let Ok(java_home) = std::env::var("JAVA_HOME") {
-        if let Some(p) = detect_path(&java_home, java_bin) {
-            try_add(&mut java_paths, &p);
-        }
-    }
-
-    java_paths.sort();
-    java_paths.dedup();
+    let java_paths = crate::utils::find_java_installations();
 
     let mut verified: Vec<String> = Vec::new();
     let mut fresh_detected = Vec::new();

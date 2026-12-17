@@ -1,17 +1,7 @@
-use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 const CURSEFORGE_API_BASE: &str = "https://api.curseforge.com/v1";
 const MINECRAFT_GAME_ID: u32 = 432;
-
-fn build_client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .timeout(Duration::from_secs(60))
-        .user_agent("OctaneLauncher/1.0")
-        .http1_only()
-        .build()
-        .expect("Failed to build CurseForge HTTP client")
-}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -134,7 +124,7 @@ pub fn extract_sha1(hashes: &[CurseforgeFileHash]) -> Option<&str> {
 impl CurseforgeClient {
     pub fn new(api_key: String) -> Result<Self, Box<dyn std::error::Error>> {
         Ok(Self {
-            http_client: build_client(),
+            http_client: crate::utils::http::get_client(),
             api_key,
         })
     }

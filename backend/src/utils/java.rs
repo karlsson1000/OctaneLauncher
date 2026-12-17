@@ -2,6 +2,18 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
+const WINDOWS_JAVA_SEARCH_ROOTS: &[&str] = &[
+    r"C:\Program Files\Java",
+    r"C:\Program Files (x86)\Java",
+    r"C:\Program Files\Eclipse Adoptium",
+    r"C:\Program Files (x86)\Eclipse Adoptium",
+    r"C:\Program Files\Microsoft",
+    r"C:\Program Files\Zulu",
+    r"C:\Program Files\GraalVM",
+    r"C:\Program Files\BellSoft",
+    r"C:\Program Files\Amazon Corretto",
+];
+
 #[cfg(target_os = "windows")]
 pub fn find_java_homes_from_registry() -> Vec<String> {
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
@@ -100,21 +112,10 @@ pub fn find_java() -> Option<String> {
 
     #[cfg(target_os = "windows")]
     {
-        let search_roots = [
-            r"C:\Program Files\Java",
-            r"C:\Program Files (x86)\Java",
-            r"C:\Program Files\Eclipse Adoptium",
-            r"C:\Program Files (x86)\Eclipse Adoptium",
-            r"C:\Program Files\Microsoft",
-            r"C:\Program Files\Zulu",
-            r"C:\Program Files\GraalVM",
-            r"C:\Program Files\BellSoft",
-            r"C:\Program Files\Amazon Corretto",
-        ];
-        if let Some(path) = scan_jvm_dirs(&search_roots, "bin\\javaw.exe") {
+        if let Some(path) = scan_jvm_dirs(WINDOWS_JAVA_SEARCH_ROOTS, "bin\\javaw.exe") {
             return Some(path);
         }
-        if let Some(path) = scan_jvm_dirs(&search_roots, "bin\\java.exe") {
+        if let Some(path) = scan_jvm_dirs(WINDOWS_JAVA_SEARCH_ROOTS, "bin\\java.exe") {
             return Some(path);
         }
         if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
@@ -163,6 +164,68 @@ pub fn find_java() -> Option<String> {
     }
 
     None
+}
+
+fn push_existing_unique(paths: &mut Vec<String>, path: PathBuf) {
+    if path.is_file() {
+        let path_str = path.to_string_lossy().into_owned();
+        if !paths.contains(&path_str) {
+            paths.push(path_str);
+        }
+    }
+}
+
+pub fn find_java_installations() -> Vec<String> {
+    let java_bin = if cfg!(windows) { "javaw.exe" } else { "java" };
+    let mut paths: Vec<String> = Vec::new();
+
+    #[cfg(target_os = "windows")]
+    {
+        for home in find_java_homes_from_registry() {
+            push_existing_unique(&mut paths, PathBuf::from(home).join("bin").join(java_bin));
+        }
+
+        let mut roots: Vec<PathBuf> = WINDOWS_JAVA_SEARCH_ROOTS.iter().map(PathBuf::from).collect();
+        if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+            roots.push(PathBuf::from(local_app_data).join("Programs"));
+        }
+        for root in roots {
+            if let Ok(entries) = fs::read_dir(&root) {
+                for entry in entries.flatten() {
+                    if entry.path().is_dir() {
+                        push_existing_unique(&mut paths, entry.path().join("bin").join(java_bin));
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        for root in ["/usr/lib/jvm", "/usr/local/lib/jvm"] {
+            if let Ok(entries) = fs::read_dir(root) {
+                for entry in entries.flatten() {
+                    if entry.path().is_dir() {
+                        push_existing_unique(&mut paths, entry.path().join("bin").join(java_bin));
+                    }
+                }
+            }
+        }
+    }
+
+    if let Ok(path_var) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            push_existing_unique(&mut paths, dir.join(java_bin));
+        }
+    }
+
+    if let Ok(java_home) = std::env::var("JAVA_HOME") {
+        push_existing_unique(&mut paths, PathBuf::from(java_home).join("bin").join(java_bin));
+    }
+
+    paths.sort();
+    paths.dedup();
+    paths
 }
 
 fn parse_java_major_from_dirname(dirname: &str) -> u32 {
