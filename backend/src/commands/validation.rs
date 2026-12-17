@@ -1,6 +1,13 @@
 use std::path::PathBuf;
 use crate::models::DetectedJava;
 
+/// Validate a Minecraft/loader version token.
+pub fn is_valid_version_token(value: &str, allow_underscore: bool) -> bool {
+    value
+        .chars()
+        .all(|c| c.is_alphanumeric() || c == '.' || c == '-' || (allow_underscore && c == '_'))
+}
+
 /// Validate  Minecraft/Microsoft account UUID
 pub fn validate_uuid(uuid: &str) -> Result<(), String> {
     if uuid.len() > 36 || !uuid.chars().all(|c| c.is_alphanumeric() || c == '-') {

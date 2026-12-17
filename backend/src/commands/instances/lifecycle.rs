@@ -1,4 +1,35 @@
 use super::*;
+use crate::commands::validation::is_valid_version_token;
+
+async fn install_loader_with_progress<F, Fut>(
+    app_handle: &tauri::AppHandle,
+    safe_name: &str,
+    loader_label: &str,
+    install: F,
+) -> Result<String, String>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<String, String>>,
+{
+    let app_handle_clone = app_handle.clone();
+    let safe_name_clone = safe_name.to_string();
+    let stage = format!("Running {} installer (this may take a minute)...", loader_label);
+    let progress_task = tauri::async_runtime::spawn(async move {
+        for i in 0..20 {
+            tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+            let progress = 75 + i.min(10);
+            let _ = app_handle_clone.emit("creation-progress", serde_json::json!({
+                "instance": safe_name_clone,
+                "progress": progress,
+                "stage": stage
+            }));
+        }
+    });
+
+    let result = install().await;
+    progress_task.abort();
+    result
+}
 
 #[tauri::command]
 pub async fn create_instance(
@@ -10,18 +41,18 @@ pub async fn create_instance(
 ) -> Result<String, String> {
     let safe_name = sanitize_instance_name(&instance_name)?;
     
-    if !version.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-' || c == '_') {
+    if !is_valid_version_token(&version, true) {
         return Err("Invalid version format".to_string());
     }
     
     if let Some(ref loader_type) = loader {
-        if loader_type != "fabric" && loader_type != "vanilla" && loader_type != "neoforge" && loader_type != "forge" {
+        if !matches!(loader_type.as_str(), "fabric" | "vanilla" | "neoforge" | "forge") {
             return Err("Invalid loader type".to_string());
         }
     }
     
     if let Some(ref lv) = loader_version {
-        if !lv.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-') {
+        if !is_valid_version_token(lv, false) {
             return Err("Invalid loader version format".to_string());
         }
     }
@@ -79,89 +110,57 @@ pub async fn create_instance(
                 return Err("Fabric loader version not specified".to_string());
             }
         } else if loader_type == "forge" {
-            if let Some(forge_version) = &loader_version {
-                let _ = app_handle.emit("creation-progress", serde_json::json!({
-                    "instance": safe_name,
-                    "progress": 70,
-                    "stage": format!("Downloading Forge installer {}...", forge_version)
-                }));
+            let Some(forge_version) = loader_version.as_deref() else {
+                return Err("Forge loader version not specified".to_string());
+            };
+            let _ = app_handle.emit("creation-progress", serde_json::json!({
+                "instance": safe_name,
+                "progress": 70,
+                "stage": format!("Downloading Forge installer {}...", forge_version)
+            }));
 
-                let forge_installer = crate::services::forge::ForgeInstaller::new(meta_dir.clone())
-                    .map_err(|e| e.to_string())?;
-
-                let app_handle_clone = app_handle.clone();
-                let safe_name_clone = safe_name.clone();
-                let progress_task = tauri::async_runtime::spawn(async move {
-                    for i in 0..20 {
-                        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
-                        let progress = 75 + (i * 1).min(10);
-                        let _ = app_handle_clone.emit("creation-progress", serde_json::json!({
-                            "instance": safe_name_clone,
-                            "progress": progress,
-                            "stage": "Running Forge installer (this may take a minute)..."
-                        }));
-                    }
-                });
-                
-                let version_id = forge_installer
+            let forge_installer = crate::services::forge::ForgeInstaller::new(meta_dir.clone())
+                .map_err(|e| e.to_string())?;
+            let version_id = install_loader_with_progress(&app_handle, &safe_name, "Forge", || async {
+                forge_installer
                     .install_forge(forge_version)
                     .await
-                    .map_err(|e| e.to_string())?;
-                
-                progress_task.abort();
-                    
-                let _ = app_handle.emit("creation-progress", serde_json::json!({
-                    "instance": safe_name,
-                    "progress": 85,
-                    "stage": "Forge installation complete"
-                }));
-                
-                version_id
-            } else {
-                return Err("Forge loader version not specified".to_string());
-            }
+                    .map_err(|e| e.to_string())
+            })
+            .await?;
+
+            let _ = app_handle.emit("creation-progress", serde_json::json!({
+                "instance": safe_name,
+                "progress": 85,
+                "stage": "Forge installation complete"
+            }));
+            version_id
         } else if loader_type == "neoforge" {
-            if let Some(neoforge_version) = &loader_version {
-                let _ = app_handle.emit("creation-progress", serde_json::json!({
-                    "instance": safe_name,
-                    "progress": 70,
-                    "stage": format!("Downloading NeoForge installer {}...", neoforge_version)
-                }));
+            let Some(neoforge_version) = loader_version.as_deref() else {
+                return Err("NeoForge loader version not specified".to_string());
+            };
+            let _ = app_handle.emit("creation-progress", serde_json::json!({
+                "instance": safe_name,
+                "progress": 70,
+                "stage": format!("Downloading NeoForge installer {}...", neoforge_version)
+            }));
 
-                let neoforge_installer = crate::services::neoforge::NeoForgeInstaller::new(meta_dir.clone())
-                    .map_err(|e| e.to_string())?;
-
-                let app_handle_clone = app_handle.clone();
-                let safe_name_clone = safe_name.clone();
-                let progress_task = tauri::async_runtime::spawn(async move {
-                    for i in 0..20 {
-                        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
-                        let progress = 75 + (i * 1).min(10);
-                        let _ = app_handle_clone.emit("creation-progress", serde_json::json!({
-                            "instance": safe_name_clone,
-                            "progress": progress,
-                            "stage": "Running NeoForge installer (this may take a minute)..."
-                        }));
-                    }
-                });
-                
-                let version_id = neoforge_installer
+            let neoforge_installer = crate::services::neoforge::NeoForgeInstaller::new(meta_dir.clone())
+                .map_err(|e| e.to_string())?;
+            let version_id = install_loader_with_progress(&app_handle, &safe_name, "NeoForge", || async {
+                neoforge_installer
                     .install_neoforge(neoforge_version)
                     .await
-                    .map_err(|e| e.to_string())?;
-                
-                progress_task.abort();
-                    
-                let _ = app_handle.emit("creation-progress", serde_json::json!({
-                    "instance": safe_name,
-                    "progress": 85,
-                    "stage": "NeoForge installation complete"
-                }));
-                
-                version_id
-            } else {
-                return Err("NeoForge loader version not specified".to_string());
-            }
+                    .map_err(|e| e.to_string())
+            })
+            .await?;
+
+            let _ = app_handle.emit("creation-progress", serde_json::json!({
+                "instance": safe_name,
+                "progress": 85,
+                "stage": "NeoForge installation complete"
+            }));
+            version_id
         } else {
             version.clone()
         }
@@ -246,40 +245,53 @@ pub async fn rename_instance(old_name: String, new_name: String) -> Result<(), S
     if safe_old_name == safe_new_name {
         return Ok(());
     }
-    
-    let instances_dir = get_instances_dir();
-    let old_path = instances_dir.join(&safe_old_name);
-    let new_path = instances_dir.join(&safe_new_name);
-    
-    if !old_path.exists() {
-        return Err(format!("Instance '{}' does not exist", safe_old_name));
+
+    {
+        let processes = RUNNING_PROCESSES.lock().map_err(|e| e.to_string())?;
+        if processes.contains_key(&safe_old_name) {
+            return Err(format!(
+                "Cannot rename instance '{}' while it is running",
+                safe_old_name
+            ));
+        }
     }
-    
-    if new_path.exists() {
-        return Err(format!("Instance '{}' already exists", safe_new_name));
-    }
-    
-    std::fs::rename(&old_path, &new_path)
-        .map_err(|e| e.to_string())?;
-    
-    let instance_json_path = new_path.join("instance.json");
-    if instance_json_path.exists() {
-        let content = std::fs::read_to_string(&instance_json_path)
-            .map_err(|e| e.to_string())?;
-        
-        let mut instance: Instance = serde_json::from_str(&content)
-            .map_err(|e| e.to_string())?;
-        
-        instance.name = safe_new_name.clone();
-        
-        let updated_json = serde_json::to_string_pretty(&instance)
-            .map_err(|e| e.to_string())?;
-        
-        std::fs::write(&instance_json_path, updated_json)
-            .map_err(|e| e.to_string())?;
-    }
-    
-    Ok(())
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let instances_dir = get_instances_dir();
+        let old_path = instances_dir.join(&safe_old_name);
+        let new_path = instances_dir.join(&safe_new_name);
+
+        if !old_path.exists() {
+            return Err(format!("Instance '{}' does not exist", safe_old_name));
+        }
+
+        if new_path.exists() {
+            return Err(format!("Instance '{}' already exists", safe_new_name));
+        }
+
+        std::fs::rename(&old_path, &new_path).map_err(|e| e.to_string())?;
+
+        let instance_json_path = new_path.join("instance.json");
+        if instance_json_path.exists() {
+            let content = std::fs::read_to_string(&instance_json_path)
+                .map_err(|e| e.to_string())?;
+
+            let mut instance: Instance = serde_json::from_str(&content)
+                .map_err(|e| e.to_string())?;
+
+            instance.name = safe_new_name.clone();
+
+            let updated_json = serde_json::to_string_pretty(&instance)
+                .map_err(|e| e.to_string())?;
+
+            std::fs::write(&instance_json_path, updated_json)
+                .map_err(|e| e.to_string())?;
+        }
+
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -314,37 +326,55 @@ pub async fn apply_saved_options(instance_name: String) -> Result<(), String> {
     Ok(())
 }
 
+async fn launch_with_active_account(
+    safe_name: String,
+    world_name: Option<String>,
+    app_handle: tauri::AppHandle,
+) -> Result<(), String> {
+    let client_id = app_handle.state::<AppConfig>().microsoft_client_id.clone();
+
+    let active_account = AccountManager::get_active_account()
+        .map_err(|e| e.to_string())?
+        .ok_or("No active account")?;
+
+    let access_token = AccountManager::get_valid_token(&active_account.uuid, &client_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let username = active_account.username;
+    let uuid = active_account.uuid;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = match world_name {
+            Some(world) => crate::services::instance::InstanceManager::launch_with_world(
+                &safe_name,
+                &username,
+                &uuid,
+                &access_token,
+                &world,
+                app_handle,
+            ),
+            None => crate::services::instance::InstanceManager::launch(
+                &safe_name,
+                &username,
+                &uuid,
+                &access_token,
+                app_handle,
+            ),
+        };
+        result.map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn launch_instance_with_active_account(
     instance_name: String,
     app_handle: tauri::AppHandle,
 ) -> Result<(), String> {
     let safe_name = sanitize_instance_name(&instance_name)?;
-    let config = app_handle.state::<AppConfig>();
-
-    let active_account = AccountManager::get_active_account()
-        .map_err(|e| e.to_string())?
-        .ok_or("No active account")?;
-
-    let access_token = AccountManager::get_valid_token(&active_account.uuid, &config.microsoft_client_id)
-        .await
-        .map_err(|e| e.to_string())?;
-
-    let username = active_account.username.clone();
-    let uuid = active_account.uuid.clone();
-
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::services::instance::InstanceManager::launch(
-            &safe_name,
-            &username,
-            &uuid,
-            &access_token,
-            app_handle,
-        )
-        .map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    launch_with_active_account(safe_name, None, app_handle).await
 }
 
 #[tauri::command]
@@ -354,32 +384,7 @@ pub async fn launch_world(
     app_handle: tauri::AppHandle,
 ) -> Result<(), String> {
     let safe_name = sanitize_instance_name(&instance_name)?;
-    let config = app_handle.state::<AppConfig>();
-
-    let active_account = AccountManager::get_active_account()
-        .map_err(|e| e.to_string())?
-        .ok_or("No active account")?;
-
-    let access_token = AccountManager::get_valid_token(&active_account.uuid, &config.microsoft_client_id)
-        .await
-        .map_err(|e| e.to_string())?;
-
-    let username = active_account.username.clone();
-    let uuid = active_account.uuid.clone();
-
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::services::instance::InstanceManager::launch_with_world(
-            &safe_name,
-            &username,
-            &uuid,
-            &access_token,
-            &world_name,
-            app_handle,
-        )
-        .map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    launch_with_active_account(safe_name, Some(world_name), app_handle).await
 }
 
 #[tauri::command]
@@ -394,85 +399,89 @@ pub async fn duplicate_instance(
     if safe_old_name == safe_new_name {
         return Err("Source and destination names cannot be the same".to_string());
     }
-    
-    let instances_dir = get_instances_dir();
-    let source_path = instances_dir.join(&safe_old_name);
-    let dest_path = instances_dir.join(&safe_new_name);
-    
-    if !source_path.exists() {
-        return Err(format!("Instance '{}' does not exist", safe_old_name));
-    }
-    
-    if dest_path.exists() {
-        return Err(format!("Instance '{}' already exists", safe_new_name));
-    }
-    
-    let _ = app_handle.emit("duplication-progress", serde_json::json!({
-        "instance": safe_new_name,
-        "progress": 0,
-        "stage": "Calculating size..."
-    }));
-    
-    let total_files = count_files(&source_path)
-        .map_err(|e| e.to_string())?;
-    
-    let copied_files = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    crate::utils::copy::copy_dir_with(
-        &source_path,
-        &dest_path,
-        |entry| {
-            entry.file_type().map(|t| t.is_dir()).unwrap_or(false)
-                && entry.file_name() == "natives"
-        },
-        |entry| {
-            let current =
-                copied_files.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-            let progress = ((current as f64 / total_files as f64) * 85.0) as u32;
 
-            if current % 10 == 0 || progress >= 85 {
-                let _ = app_handle.emit("duplication-progress", serde_json::json!({
-                    "instance": &safe_new_name,
-                    "progress": progress,
-                    "stage": format!("Copying files... ({}/{})", current, total_files),
-                    "current_file": entry.file_name().to_string_lossy()
-                }));
-            }
-        },
-    )
-    .map_err(|e| e.to_string())?;
-    
-    let _ = app_handle.emit("duplication-progress", serde_json::json!({
-        "instance": safe_new_name,
-        "progress": 90,
-        "stage": "Updating metadata..."
-    }));
-    
-    let instance_json_path = dest_path.join("instance.json");
-    if instance_json_path.exists() {
-        let content = std::fs::read_to_string(&instance_json_path)
+    tauri::async_runtime::spawn_blocking(move || {
+        let instances_dir = get_instances_dir();
+        let source_path = instances_dir.join(&safe_old_name);
+        let dest_path = instances_dir.join(&safe_new_name);
+
+        if !source_path.exists() {
+            return Err(format!("Instance '{}' does not exist", safe_old_name));
+        }
+
+        if dest_path.exists() {
+            return Err(format!("Instance '{}' already exists", safe_new_name));
+        }
+
+        let _ = app_handle.emit("duplication-progress", serde_json::json!({
+            "instance": safe_new_name,
+            "progress": 0,
+            "stage": "Calculating size..."
+        }));
+
+        let total_files = count_files(&source_path)
             .map_err(|e| e.to_string())?;
-        
-        let mut instance: Instance = serde_json::from_str(&content)
-            .map_err(|e| e.to_string())?;
-        
-        instance.name = safe_new_name.clone();
-        instance.created_at = chrono::Utc::now().to_rfc3339();
-        instance.last_played = None;
-        
-        let updated_json = serde_json::to_string_pretty(&instance)
-            .map_err(|e| e.to_string())?;
-        
-        std::fs::write(&instance_json_path, updated_json)
-            .map_err(|e| e.to_string())?;
-    }
-    
-    let _ = app_handle.emit("duplication-progress", serde_json::json!({
-        "instance": safe_new_name,
-        "progress": 100,
-        "stage": "Complete!"
-    }));
-    
-    Ok(())
+
+        let copied_files = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        crate::utils::copy::copy_dir_with(
+            &source_path,
+            &dest_path,
+            |entry| {
+                entry.file_type().map(|t| t.is_dir()).unwrap_or(false)
+                    && entry.file_name() == "natives"
+            },
+            |entry| {
+                let current =
+                    copied_files.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                let progress = ((current as f64 / total_files as f64) * 85.0) as u32;
+
+                if current % 10 == 0 || progress >= 85 {
+                    let _ = app_handle.emit("duplication-progress", serde_json::json!({
+                        "instance": &safe_new_name,
+                        "progress": progress,
+                        "stage": format!("Copying files... ({}/{})", current, total_files),
+                        "current_file": entry.file_name().to_string_lossy()
+                    }));
+                }
+            },
+        )
+        .map_err(|e| e.to_string())?;
+
+        let _ = app_handle.emit("duplication-progress", serde_json::json!({
+            "instance": safe_new_name,
+            "progress": 90,
+            "stage": "Updating metadata..."
+        }));
+
+        let instance_json_path = dest_path.join("instance.json");
+        if instance_json_path.exists() {
+            let content = std::fs::read_to_string(&instance_json_path)
+                .map_err(|e| e.to_string())?;
+
+            let mut instance: Instance = serde_json::from_str(&content)
+                .map_err(|e| e.to_string())?;
+
+            instance.name = safe_new_name.clone();
+            instance.created_at = chrono::Utc::now().to_rfc3339();
+            instance.last_played = None;
+
+            let updated_json = serde_json::to_string_pretty(&instance)
+                .map_err(|e| e.to_string())?;
+
+            std::fs::write(&instance_json_path, updated_json)
+                .map_err(|e| e.to_string())?;
+        }
+
+        let _ = app_handle.emit("duplication-progress", serde_json::json!({
+            "instance": safe_new_name,
+            "progress": 100,
+            "stage": "Complete!"
+        }));
+
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn count_files(path: &std::path::Path) -> std::io::Result<usize> {
