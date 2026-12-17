@@ -6,7 +6,12 @@ on:
       - '*'
 
 jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: test
+    name: Build and release (${{ matrix.platform }})
     permissions:
       contents: write
     strategy:

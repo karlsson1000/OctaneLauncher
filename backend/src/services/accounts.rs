@@ -283,3 +283,7 @@ impl AccountManager {
         Ok(refreshed.access_token)
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/accounts.rs"]
+mod tests;

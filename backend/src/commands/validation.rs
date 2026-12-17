@@ -278,3 +278,7 @@ pub fn validate_memory_allocation(memory_mb: u64) -> Result<(), String> {
 
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../../../tests/validation.rs"]
+mod tests;

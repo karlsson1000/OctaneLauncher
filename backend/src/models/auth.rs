@@ -110,3 +110,7 @@ pub struct AccountInfo {
     pub added_at: String,
     pub last_used: Option<String>,
 }
+
+#[cfg(test)]
+#[path = "../../../tests/auth.rs"]
+mod tests;

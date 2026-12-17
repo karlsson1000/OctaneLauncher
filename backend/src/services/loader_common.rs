@@ -204,3 +204,7 @@ pub async fn run_installer_jvm(
 
     result.map_err(|e| format!("Installer task failed: {}", e))?
 }
+
+#[cfg(test)]
+#[path = "../../../tests/loader_common.rs"]
+mod tests;

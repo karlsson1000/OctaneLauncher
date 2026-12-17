@@ -176,6 +176,10 @@ fn scan_content(
     Ok((items, disk_cache, hashes_needing_metadata))
 }
 
+#[cfg(test)]
+#[path = "../../../../tests/content_listing.rs"]
+mod tests;
+
 async fn enrich_with_modrinth_metadata(
     disk_cache: &mut HashMap<String, CacheEntry>,
     items: &mut [ModFileWithMetadata],

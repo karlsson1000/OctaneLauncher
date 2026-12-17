@@ -292,3 +292,7 @@ impl InstanceManager {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "../../../../tests/profiles.rs"]
+mod tests;

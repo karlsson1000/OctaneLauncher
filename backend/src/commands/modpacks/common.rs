@@ -242,3 +242,7 @@ pub(crate) fn extract_minecraft_version(version_string: &str, loader: Option<&st
         _ => version_string.to_string(),
     }
 }
+
+#[cfg(test)]
+#[path = "../../../../tests/modpack_versions.rs"]
+mod tests;

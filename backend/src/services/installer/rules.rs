@@ -16,3 +16,7 @@ pub fn should_include_library(rules: &[Rule], current_os: &str) -> bool {
 
     allowed
 }
+
+#[cfg(test)]
+#[path = "../../../../tests/installer_rules.rs"]
+mod tests;
