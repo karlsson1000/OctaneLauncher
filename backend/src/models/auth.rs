@@ -92,26 +92,14 @@ pub struct MinecraftProfile {
 pub struct StoredAccount {
     pub uuid: String,
     pub username: String,
-    pub access_token: String,
-    pub refresh_token: String,
-    pub token_expiry: DateTime<Utc>,
     pub added_at: String,
     pub last_used: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct AccountsData {
     pub accounts: HashMap<String, StoredAccount>,
     pub active_account_uuid: Option<String>,
-}
-
-impl Default for AccountsData {
-    fn default() -> Self {
-        Self {
-            accounts: HashMap::new(),
-            active_account_uuid: None,
-        }
-    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

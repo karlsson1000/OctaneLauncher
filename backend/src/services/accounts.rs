@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, MutexGuard};
 
 const KEYRING_SERVICE: &str = "OctaneLauncher";
 
@@ -14,6 +14,12 @@ struct CachedAccess {
 
 static ACCESS_CACHE: LazyLock<Mutex<HashMap<String, CachedAccess>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+
+static REFRESH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn access_cache() -> MutexGuard<'static, HashMap<String, CachedAccess>> {
+    ACCESS_CACHE.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 fn keyring_entry(uuid: &str) -> Result<keyring::Entry, Box<dyn std::error::Error>> {
     Ok(keyring::Entry::new(KEYRING_SERVICE, uuid)?)
@@ -38,6 +44,18 @@ fn delete_tokens(uuid: &str) {
     }
 }
 
+fn fallback_active_uuid(data: &AccountsData) -> Option<String> {
+    data.accounts
+        .values()
+        .max_by(|a, b| {
+            a.last_used
+                .cmp(&b.last_used)
+                .then_with(|| a.added_at.cmp(&b.added_at))
+                .then_with(|| a.uuid.cmp(&b.uuid))
+        })
+        .map(|a| a.uuid.clone())
+}
+
 pub struct AccountManager;
 
 impl AccountManager {
@@ -55,21 +73,15 @@ impl AccountManager {
             return Ok(AccountsData::default());
         }
 
-        let contents = fs::read_to_string(path)?;
+        let contents = fs::read_to_string(&path)?;
         let mut data: AccountsData = serde_json::from_str(&contents)?;
 
-        let mut changed = false;
-        let mut dropped: Vec<String> = Vec::new();
+        let mut changed = contents.contains("\"access_token\"") || contents.contains("\"refresh_token\"");
 
-        for (uuid, account) in data.accounts.iter_mut() {
+        let mut dropped: Vec<String> = Vec::new();
+        for uuid in data.accounts.keys() {
             match load_tokens(uuid) {
-                Ok(Some(_)) => {
-                    if !account.access_token.is_empty() {
-                        account.access_token.clear();
-                        account.refresh_token.clear();
-                        changed = true;
-                    }
-                }
+                Ok(Some(_)) => {}
                 Ok(None) => {
                     dropped.push(uuid.clone());
                     changed = true;
@@ -82,12 +94,16 @@ impl AccountManager {
             data.accounts.remove(uuid);
         }
 
-        if data
+        let active_valid = data
             .active_account_uuid
             .as_ref()
-            .is_some_and(|active| dropped.contains(active))
-        {
-            data.active_account_uuid = data.accounts.keys().next().cloned();
+            .is_some_and(|active| data.accounts.contains_key(active));
+        if !active_valid {
+            let fallback = fallback_active_uuid(&data);
+            if data.active_account_uuid != fallback {
+                data.active_account_uuid = fallback;
+                changed = true;
+            }
         }
 
         if changed {
@@ -100,7 +116,7 @@ impl AccountManager {
     fn save_accounts(data: &AccountsData) -> Result<(), Box<dyn std::error::Error>> {
         let path = Self::get_accounts_file()?;
         let json = serde_json::to_string_pretty(data)?;
-        fs::write(path, json)?;
+        crate::utils::download::write_bytes_atomic(&path, json.as_bytes())?;
         Ok(())
     }
 
@@ -112,24 +128,19 @@ impl AccountManager {
         token_expiry: DateTime<Utc>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         store_tokens(&uuid, &refresh_token)?;
-        ACCESS_CACHE
-            .lock()
-            .unwrap()
-            .insert(uuid.clone(), CachedAccess {
-                access_token: access_token.clone(),
-                token_expiry,
-            });
+        access_cache().insert(uuid.clone(), CachedAccess {
+            access_token,
+            token_expiry,
+        });
 
         let mut data = Self::load_accounts()?;
 
+        let now = Utc::now().to_rfc3339();
         let account = StoredAccount {
             uuid: uuid.clone(),
             username,
-            access_token,
-            refresh_token: String::new(),
-            token_expiry,
-            added_at: Utc::now().to_rfc3339(),
-            last_used: Some(Utc::now().to_rfc3339()),
+            added_at: now.clone(),
+            last_used: Some(now),
         };
 
         data.accounts.insert(uuid.clone(), account);
@@ -150,7 +161,7 @@ impl AccountManager {
     pub fn get_all_accounts() -> Result<Vec<AccountInfo>, Box<dyn std::error::Error>> {
         let data = Self::load_accounts()?;
 
-        let accounts: Vec<AccountInfo> = data
+        let mut accounts: Vec<AccountInfo> = data
             .accounts
             .values()
             .map(|acc| AccountInfo {
@@ -161,6 +172,7 @@ impl AccountManager {
                 last_used: acc.last_used.clone(),
             })
             .collect();
+        accounts.sort_by(|a, b| a.added_at.cmp(&b.added_at).then_with(|| a.uuid.cmp(&b.uuid)));
 
         Ok(accounts)
     }
@@ -195,16 +207,13 @@ impl AccountManager {
     pub fn remove_account(uuid: &str) -> Result<(), Box<dyn std::error::Error>> {
         let mut data = Self::load_accounts()?;
 
-        let was_active = data.active_account_uuid.as_ref() == Some(&uuid.to_string());
+        let was_active = data.active_account_uuid.as_deref() == Some(uuid);
         data.accounts.remove(uuid);
+        access_cache().remove(uuid);
         delete_tokens(uuid);
 
         if was_active {
-            if let Some(first_remaining) = data.accounts.keys().next().cloned() {
-                data.active_account_uuid = Some(first_remaining);
-            } else {
-                data.active_account_uuid = None;
-            }
+            data.active_account_uuid = fallback_active_uuid(&data);
         }
 
         Self::save_accounts(&data)?;
@@ -218,13 +227,10 @@ impl AccountManager {
         token_expiry: DateTime<Utc>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         store_tokens(uuid, &refresh_token)?;
-        ACCESS_CACHE
-            .lock()
-            .unwrap()
-            .insert(uuid.to_string(), CachedAccess {
-                access_token: access_token.clone(),
-                token_expiry,
-            });
+        access_cache().insert(uuid.to_string(), CachedAccess {
+            access_token,
+            token_expiry,
+        });
 
         let mut data = Self::load_accounts()?;
 
@@ -233,8 +239,6 @@ impl AccountManager {
             .get_mut(uuid)
             .ok_or("Account not found")?;
 
-        account.access_token = access_token;
-        account.token_expiry = token_expiry;
         account.last_used = Some(Utc::now().to_rfc3339());
 
         Self::save_accounts(&data)?;
@@ -245,26 +249,23 @@ impl AccountManager {
         let now = Utc::now();
         let buffer = chrono::Duration::minutes(5);
 
-        if let Some(cached) = ACCESS_CACHE.lock().unwrap().get(uuid) {
+        if let Some(cached) = access_cache().get(uuid) {
             if cached.token_expiry > now + buffer {
                 return Ok(cached.access_token.clone());
             }
         }
 
-        let data = Self::load_accounts()?;
-        let account = data.accounts.get(uuid).ok_or("Account not found")?;
-        let stored_token = account.access_token.clone();
-        let stored_expiry = account.token_expiry;
+        let _refresh_guard = REFRESH_LOCK.lock().await;
 
-        if !stored_token.is_empty() && stored_expiry > now + buffer {
-            ACCESS_CACHE.lock().unwrap().insert(
-                uuid.to_string(),
-                CachedAccess {
-                    access_token: stored_token.clone(),
-                    token_expiry: stored_expiry,
-                },
-            );
-            return Ok(stored_token);
+        let now = Utc::now();
+        if let Some(cached) = access_cache().get(uuid) {
+            if cached.token_expiry > now + buffer {
+                return Ok(cached.access_token.clone());
+            }
+        }
+
+        if !Self::account_exists(uuid)? {
+            return Err("Account not found".into());
         }
 
         let refresh_token = load_tokens(uuid)?.ok_or("Account credentials not found")?;
