@@ -1,4 +1,4 @@
-name: CI
+name: check
 
 on:
   push:
@@ -6,9 +6,12 @@ on:
       - '**'
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    name: Test (${{ matrix.platform }})
+    name: unit (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
@@ -37,3 +40,24 @@ jobs:
 
       - name: Run Rust tests
         run: cargo test --manifest-path backend/Cargo.toml --all-targets
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck frontend
+        run: bun run check
+
+      - name: Build frontend
+        run: bun run build
