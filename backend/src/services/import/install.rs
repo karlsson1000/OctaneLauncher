@@ -106,18 +106,24 @@ impl InstanceImporter {
 
         emit(55, "Creating instance...");
 
-        InstanceManager::create(
+        let instance_dir = get_instance_dir(target_name);
+        let existed = instance_dir.exists();
+
+        if let Err(e) = InstanceManager::create(
             target_name,
             &final_version,
             if loader == "vanilla" { None } else { Some(loader.clone()) },
             detected.loader_version.clone(),
-        )
-        .map_err(|e| e.to_string())?;
+        ) {
+            if !existed {
+                let _ = fs::remove_dir_all(&instance_dir);
+            }
+            return Err(e.to_string());
+        }
 
         emit(60, "Copying your files...");
 
         let content_root = Self::content_root(&detected.source, &source_dir);
-        let instance_dir = get_instance_dir(target_name);
 
         const SKIPPED_ENTRIES: &[&str] = &[
             "instance.json",
@@ -140,7 +146,7 @@ impl InstanceImporter {
         let copied_bytes = std::sync::atomic::AtomicU64::new(0);
         let last_pct = std::sync::atomic::AtomicU32::new(60);
 
-        crate::utils::copy::copy_dir_with(
+        if let Err(e) = crate::utils::copy::copy_dir_with(
             &content_root,
             &instance_dir,
             |entry| {
@@ -166,8 +172,10 @@ impl InstanceImporter {
                     }
                 }
             },
-        )
-        .map_err(|e| e.to_string())?;
+        ) {
+            let _ = fs::remove_dir_all(&instance_dir);
+            return Err(e.to_string());
+        }
 
         emit(97, "Setting icon...");
 

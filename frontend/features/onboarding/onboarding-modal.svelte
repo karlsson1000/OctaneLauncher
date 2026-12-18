@@ -30,6 +30,12 @@
 
   let selected = $state<Record<string, boolean>>({})
   let itemStatus = $state<Record<string, "importing" | "done" | "error">>({})
+  let itemError = $state<Record<string, string>>({})
+  let failedImports = $derived(
+    detected
+      .filter(d => itemStatus[d.path] === "error")
+      .map(d => ({ name: d.name, error: itemError[d.path] || "Import failed" }))
+  )
 
   onMount(() => {
     detect()
@@ -89,6 +95,7 @@
     for (const item of items) {
       const targetName = uniqueTargetName(item.name)
       itemStatus[item.path] = "importing"
+      itemError[item.path] = ""
       store.creatingInstanceName = targetName
 
       try {
@@ -106,6 +113,7 @@
         importedCount++
       } catch (error) {
         itemStatus[item.path] = "error"
+        itemError[item.path] = String(error)
       }
     }
 
@@ -169,7 +177,7 @@
           onGetStarted={() => goTo("done")}
         />
       {:else}
-        <DoneStep {navDir} {importedCount} onFinish={finish} />
+        <DoneStep {navDir} {importedCount} failed={failedImports} onFinish={finish} />
       {/if}
     </div>
   </main>
