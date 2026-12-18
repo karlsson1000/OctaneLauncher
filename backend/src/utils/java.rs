@@ -2,6 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
+#[cfg(target_os = "windows")]
 const WINDOWS_JAVA_SEARCH_ROOTS: &[&str] = &[
     r"C:\Program Files\Java",
     r"C:\Program Files (x86)\Java",
