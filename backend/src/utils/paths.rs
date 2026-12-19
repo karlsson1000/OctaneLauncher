@@ -44,6 +44,9 @@ pub fn get_current_os() -> String {
     #[cfg(target_os = "windows")]
     return "windows".to_string();
 
+    #[cfg(target_os = "macos")]
+    return "osx".to_string();
+
     #[cfg(target_os = "linux")]
     return "linux".to_string();
 }
@@ -53,6 +56,12 @@ pub fn get_launcher_dir() -> PathBuf {
 
     #[cfg(target_os = "windows")]
     let launcher_dir = home.join("AppData").join("Roaming").join("Octane Launcher");
+
+    #[cfg(target_os = "macos")]
+    let launcher_dir = home
+        .join("Library")
+        .join("Application Support")
+        .join("Octane Launcher");
 
     #[cfg(target_os = "linux")]
     let launcher_dir = home.join(".octane-launcher");

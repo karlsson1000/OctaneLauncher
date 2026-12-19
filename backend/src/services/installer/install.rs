@@ -67,6 +67,10 @@ impl MinecraftInstaller {
                     "windows"
                 } else if library.name.contains(":natives-linux") {
                     "linux"
+                } else if library.name.contains(":natives-macos")
+                    || library.name.contains(":natives-osx")
+                {
+                    "osx"
                 } else {
                     ""
                 };
@@ -108,6 +112,8 @@ impl MinecraftInstaller {
                             "windows"
                         } else if key.contains("natives-linux") {
                             "linux"
+                        } else if key.contains("natives-macos") || key.contains("natives-osx") {
+                            "osx"
                         } else {
                             continue;
                         };

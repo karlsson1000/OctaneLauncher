@@ -52,6 +52,24 @@ pub fn find_java_homes_from_registry() -> Vec<String> {
     homes
 }
 
+#[cfg(target_os = "macos")]
+const MACOS_JAVA_SEARCH_ROOTS: &[&str] = &["/Library/Java/JavaVirtualMachines"];
+
+#[cfg(target_os = "macos")]
+fn macos_java_home() -> Option<PathBuf> {
+    let output = Command::new("/usr/libexec/java_home").output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8(output.stdout).ok()?;
+    let home = PathBuf::from(stdout.trim());
+    if home.join("bin").join("java").is_file() {
+        Some(home)
+    } else {
+        None
+    }
+}
+
 pub fn find_java() -> Option<String> {
     if let Ok(java_home) = std::env::var("JAVA_HOME") {
         #[cfg(target_os = "windows")]
@@ -68,7 +86,7 @@ pub fn find_java() -> Option<String> {
         }
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
     {
         if let Ok(output) = Command::new("which").arg("java").output() {
             if output.status.success() {
@@ -149,6 +167,24 @@ pub fn find_java() -> Option<String> {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = macos_java_home() {
+            return Some(home.join("bin").join("java").to_string_lossy().to_string());
+        }
+        if let Some(path) = scan_jvm_dirs(MACOS_JAVA_SEARCH_ROOTS, "Contents/Home/bin/java") {
+            return Some(path);
+        }
+        if let Ok(path_var) = std::env::var("PATH") {
+            for dir in std::env::split_paths(&path_var) {
+                let candidate = dir.join("java");
+                if candidate.is_file() && candidate != PathBuf::from("/usr/bin/java") {
+                    return Some(candidate.to_string_lossy().to_string());
+                }
+            }
+        }
+    }
+
     #[cfg(target_os = "linux")]
     {
         let search_roots = [
@@ -201,7 +237,7 @@ pub fn find_java_installations() -> Vec<String> {
         }
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
     {
         for root in ["/usr/lib/jvm", "/usr/local/lib/jvm"] {
             if let Ok(entries) = fs::read_dir(root) {
@@ -214,9 +250,38 @@ pub fn find_java_installations() -> Vec<String> {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = macos_java_home() {
+            push_existing_unique(&mut paths, home.join("bin").join(java_bin));
+        }
+        for root in MACOS_JAVA_SEARCH_ROOTS {
+            if let Ok(entries) = fs::read_dir(root) {
+                for entry in entries.flatten() {
+                    if entry.path().is_dir() {
+                        push_existing_unique(
+                            &mut paths,
+                            entry
+                                .path()
+                                .join("Contents")
+                                .join("Home")
+                                .join("bin")
+                                .join(java_bin),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     if let Ok(path_var) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path_var) {
-            push_existing_unique(&mut paths, dir.join(java_bin));
+            let candidate = dir.join(java_bin);
+            #[cfg(target_os = "macos")]
+            if candidate == PathBuf::from("/usr/bin/java") {
+                continue;
+            }
+            push_existing_unique(&mut paths, candidate);
         }
     }
 

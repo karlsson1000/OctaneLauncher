@@ -1,4 +1,4 @@
-use super::args::{split_java_args, substitute_arg};
+use super::args::{process_arguments_args, split_java_args, substitute_arg};
 use super::java::DISABLE_BASE64_INTRINSICS;
 use super::*;
 
@@ -158,6 +158,10 @@ impl InstanceManager {
                     "windows"
                 } else if library.name.contains(":natives-linux") {
                     "linux"
+                } else if library.name.contains(":natives-macos")
+                    || library.name.contains(":natives-osx")
+                {
+                    "osx"
                 } else {
                     ""
                 };
@@ -211,6 +215,8 @@ impl InstanceManager {
                             "windows"
                         } else if key.contains("natives-linux") {
                             "linux"
+                        } else if key.contains("natives-macos") || key.contains("natives-osx") {
+                            "osx"
                         } else {
                             continue;
                         };
@@ -614,6 +620,9 @@ impl InstanceManager {
         }
 
         let custom_java_args = split_java_args(effective_settings.java_args.as_deref().unwrap_or(""));
+        let has_custom_start_on_first_thread = custom_java_args
+            .iter()
+            .any(|arg| arg == "-XstartOnFirstThread");
 
         if Self::should_disable_base64_intrinsics(java_major, &custom_java_args) {
             cmd.arg(DISABLE_BASE64_INTRINSICS);
@@ -621,6 +630,26 @@ impl InstanceManager {
 
         for arg in custom_java_args {
             cmd.arg(arg);
+        }
+
+        if get_current_os() == "osx" {
+            let has_start_on_first_thread = has_custom_start_on_first_thread
+                || resolved
+                    .jvm_arguments
+                    .iter()
+                    .any(|arg| arg == "-XstartOnFirstThread");
+            let base_requires_start_on_first_thread = resolved
+                .base_version
+                .arguments
+                .as_ref()
+                .is_some_and(|args| {
+                    process_arguments_args(&args.jvm, "osx")
+                        .iter()
+                        .any(|arg| arg == "-XstartOnFirstThread")
+                });
+            if base_requires_start_on_first_thread && !has_start_on_first_thread {
+                cmd.arg("-XstartOnFirstThread");
+            }
         }
 
         cmd.arg("-cp").arg(&classpath_str).arg(&resolved.main_class);

@@ -74,6 +74,40 @@ impl InstanceImporter {
             }
         }
 
+        #[cfg(target_os = "macos")]
+        {
+            if let Some(data_dir) = dirs::data_dir() {
+                roots.push((
+                    "prism",
+                    vec![data_dir.join("PrismLauncher").join("instances")],
+                ));
+                roots.push((
+                    "modrinth",
+                    vec![
+                        data_dir.join("ModrinthApp").join("profiles"),
+                        data_dir.join("com.modrinth.ModrinthApp").join("profiles"),
+                    ],
+                ));
+                let mut curseforge_roots = Vec::new();
+                if let Some(home) = dirs::home_dir() {
+                    curseforge_roots.push(
+                        home.join("curseforge")
+                            .join("minecraft")
+                            .join("Instances"),
+                    );
+                }
+                if let Some(documents) = dirs::document_dir() {
+                    curseforge_roots.push(
+                        documents
+                            .join("curseforge")
+                            .join("minecraft")
+                            .join("Instances"),
+                    );
+                }
+                roots.push(("curseforge", curseforge_roots));
+            }
+        }
+
         #[cfg(target_os = "linux")]
         {
             if let Some(data_dir) = dirs::data_dir() {
