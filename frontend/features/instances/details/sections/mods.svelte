@@ -245,7 +245,7 @@
                 </div>
               {:else}
                 <div class="w-22 h-22 flex items-center justify-center flex-shrink-0 self-stretch">
-                  <Package size={36} class="text-[var(--text-muted)]" strokeWidth={2} />
+                  <Package size={42} class="text-[var(--text-muted)]" strokeWidth={1.5} />
                 </div>
               {/if}
               <div class="flex-1 min-w-0 py-2 px-4 flex items-center gap-3 relative z-0">

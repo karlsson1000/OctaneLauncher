@@ -6,6 +6,7 @@
     CurseforgeModDetail, CurseforgeFile
   } from "../../../types"
   import { getMinecraftVersion } from "../../../lib/version"
+  import type { AddonCategoryConfig } from "../adapters"
   import ProjectHeader from "./project-header.svelte"
   import InstallMenu from "./install-menu.svelte"
   import {
@@ -26,6 +27,7 @@
     onBack,
     previewTitle = "",
     previewIconUrl = null as string | null,
+    fallbackIcon,
     onShowCreationToast = undefined as ((instanceName: string) => void) | undefined,
     onRefreshInstances = undefined as (() => void) | undefined,
   }: {
@@ -39,6 +41,7 @@
     onBack: () => void
     previewTitle?: string
     previewIconUrl?: string | null
+    fallbackIcon: AddonCategoryConfig["fallbackIcon"]
     onShowCreationToast?: (instanceName: string) => void
     onRefreshInstances?: () => void
   } = $props()
@@ -315,6 +318,7 @@
           projectUrl={getProjectUrl()}
           {bodyHtml}
           loading={isLoadingDetails}
+          {fallbackIcon}
         />
       </div>
 

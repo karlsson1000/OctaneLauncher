@@ -127,7 +127,7 @@
                 </div>
               {:else}
                 <div class="w-22 h-22 flex items-center justify-center flex-shrink-0 self-stretch">
-                  <Icon size={36} color={config.color} strokeWidth={1.5} />
+                  <Icon size={42} color={config.color} strokeWidth={1.5} />
                 </div>
               {/if}
               <div class="flex-1 min-w-0 py-2 px-4 flex items-center gap-3 relative z-0">

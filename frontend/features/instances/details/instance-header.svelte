@@ -32,7 +32,7 @@
           </div>
         {:else}
           <div class="w-16 h-16 rounded-md flex items-center justify-center">
-            <Package size={48} class="text-[var(--text-muted)]" strokeWidth={1.5} />
+            <Package size={42} class="text-[var(--text-muted)]" strokeWidth={1.5} />
           </div>
         {/if}
       </div>

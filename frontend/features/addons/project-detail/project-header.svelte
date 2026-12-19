@@ -1,8 +1,9 @@
 <script lang="ts">
   import { X } from "lucide-svelte"
   import { invoke } from "@tauri-apps/api/core"
+  import type { AddonCategoryConfig } from "../adapters"
 
-  let { onBack, iconUrl, title, author, projectUrl, bodyHtml, loading = false }: {
+  let { onBack, iconUrl, title, author, projectUrl, bodyHtml, loading = false, fallbackIcon }: {
     onBack: () => void
     iconUrl: string | null
     title: string
@@ -10,6 +11,7 @@
     projectUrl: string
     bodyHtml: string
     loading?: boolean
+    fallbackIcon: AddonCategoryConfig["fallbackIcon"]
   } = $props()
 
   function openProjectUrl(e: MouseEvent) {
@@ -40,7 +42,10 @@
       {#if iconUrl}
         <img src={iconUrl} alt={title} class="w-16 h-16 rounded-md object-contain flex-shrink-0" />
       {:else}
-        <div class="w-16 h-16 rounded-md bg-gradient-to-br from-[#16a34a]/10 to-[#22c55e]/10 flex items-center justify-center flex-shrink-0"></div>
+        {@const FallbackIcon = fallbackIcon}
+        <div class="w-16 h-16 rounded-md flex items-center justify-center flex-shrink-0">
+          <FallbackIcon size={48} class="text-[var(--text-muted)]" />
+        </div>
       {/if}
       <div class="flex-1 min-w-0">
         {#if title}

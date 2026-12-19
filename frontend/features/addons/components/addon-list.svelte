@@ -216,7 +216,7 @@
               {:else}
                 {@const FallbackIcon = category.fallbackIcon}
                 <div class="w-[86px] h-[86px] shrink-0 flex items-center justify-center">
-                  <FallbackIcon size={51} style={`color: ${category.accentMain}`} />
+                  <FallbackIcon size={48} class="text-[var(--text-muted)]" />
                 </div>
               {/if}
 

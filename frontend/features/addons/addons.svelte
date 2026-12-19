@@ -37,6 +37,7 @@
     viewDetail = selection
   }
 
+  const category = $derived(ADDON_CATEGORIES[store.addonsSubTab])
   const modpackTab = $derived(store.addonsSubTab === "modpacks")
 </script>
 
@@ -48,7 +49,7 @@
         <div class="w-90 flex-shrink-0 flex">
           <AddonSearch
             bind:value={searchQuery}
-            placeholder={ADDON_CATEGORIES[store.addonsSubTab].placeholder}
+            placeholder={category.placeholder}
           />
         </div>
         <AddonSubtabs
@@ -65,7 +66,7 @@
         {#key `${contentSource}:${store.addonsSubTab}`}
           <AddonList
             source={contentSource}
-            category={ADDON_CATEGORIES[store.addonsSubTab]}
+            {category}
             searchQuery={searchQuery}
             onViewProjectDetail={handleViewProjectDetail}
             selectedInstance={store.selectedInstance}
@@ -94,6 +95,7 @@
       author={viewDetail.author}
       previewTitle={viewDetail.previewTitle}
       previewIconUrl={viewDetail.previewIconUrl}
+      fallbackIcon={category.fallbackIcon}
       selectedInstance={store.selectedInstance}
       instances={store.instances}
       onShowCreationToast={handleStartCreating}

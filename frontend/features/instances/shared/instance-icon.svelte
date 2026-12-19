@@ -3,7 +3,7 @@
   import type { Instance } from "../../../types"
   import { instanceIconSrc } from "../../../lib/icons"
 
-  let { instance, className = "", iconSize = 36, strokeWidth = 2 }: {
+  let { instance, className = "", iconSize = 36, strokeWidth = 1.5 }: {
     instance: Instance
     className?: string
     iconSize?: number
