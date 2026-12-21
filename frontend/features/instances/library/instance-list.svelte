@@ -48,7 +48,7 @@
     <div class="absolute left-0 top-0 bottom-0 w-[3px] {loader.accent}"></div>
 
     <div class="relative flex-shrink-0">
-      <InstanceIcon {instance} className="w-[76px] h-[76px] object-cover rounded my-2 mr-2 ml-4" iconSize={36} />
+      <InstanceIcon {instance} className="w-[76px] h-[76px] object-cover rounded my-2 mr-2 ml-4" iconSize={48} />
     </div>
 
     <div class="py-2 pl-3 flex-1 min-w-0 {isBusy ? 'pr-12' : 'pr-2 group-hover:pr-12'}">
